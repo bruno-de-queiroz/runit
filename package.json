@@ -1,0 +1,38 @@
+{
+  "name": "runit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "test:e2e": "RUNIT_E2E=1 node --test --test-timeout=600000 test/e2e-agent.test.mjs",
+    "test:e2e-ui": "RUNIT_E2E_UI=1 node --test test/e2e-ui.test.mjs",
+    "typecheck": "tsc -p . && tsc -p panel/web",
+    "lint": "oxlint panel/web panel/server.ts",
+    "build": "vite build",
+    "dev": "vite"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/react-form": "^1.33.6",
+    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-router": "^1.171.0",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@ui-sdk/core": "^0.1.0-beta.25",
+    "@ui-sdk/react": "^0.1.0-beta.25",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.98.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.4",
+    "zod": "^4.6.7"
+  }
+}

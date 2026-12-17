@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { defaults, normalize } from "../lib/config.mjs";
+import { applySettings, saveSettings, settingsView } from "../lib/settings.mjs";
+import { runTask } from "../lib/agent/tasks.mjs";
+import claude from "../lib/agent/claude.mjs";
+
+const home = () => { const h = mkdtempSync(join(tmpdir(), "runit-set-")); process.env.RUNIT_HOME = h; return h; };
+
+test("settings: the agent defaults are there, a partial agent block keeps the rest, bad values are refused", () => {
+  assert.deepEqual(defaults().agent, { model: "haiku", fetchBudgetUsd: 1, postBudgetUsd: 0.1 });
+  assert.equal(normalize({ agent: { model: "sonnet" } }).agent.fetchBudgetUsd, 1);
+  for (const agent of [{ model: "-x" }, { model: "a b" }, { fetchBudgetUsd: 0 }, { fetchBudgetUsd: 51 }, { postBudgetUsd: "1" }]) assert.throws(() => normalize({ agent }), /agent\./, JSON.stringify(agent));
+  assert.throws(() => normalize({ defaultLocale: "not a locale" }), /locale/);
+  assert.throws(() => normalize({ titlePrefix: "x".repeat(41) }), /titlePrefix/);
+});
+
+test("settings: a patch changes only what it names, with the same text forms as the setup flags", () => {
+  const c = applySettings(defaults(), { storage: "https://s.example/f", storageTool: "cli:gws", model: "sonnet", fetchBudget: "2.5", postBudget: 0.2, locale: "pt-BR", titlePrefix: "[X] " });
+  assert.deepEqual([c.storage, c.agent, c.defaultLocale, c.titlePrefix], [{ kind: "remote", url: "https://s.example/f", tool: { kind: "cli", name: "gws" } }, { model: "sonnet", fetchBudgetUsd: 2.5, postBudgetUsd: 0.2 }, "pt-BR", "[X] "]);
+  assert.equal(applySettings(c, { storageTool: "" }).storage.tool, undefined, "an empty tool clears it");
+  assert.equal(applySettings(c, { storage: "local" }).storage.tool, undefined, "local storage has no tool");
+  assert.equal(applySettings(c, { model: "" }).agent.model, "haiku", "an empty model goes back to the default");
+  assert.equal(applySettings(c, {}).agent.model, "sonnet");
+});
+
+test("settings: wrong input is refused with a reason and changes nothing", () => {
+  const base = defaults();
+  for (const [patch, re] of [[{ storage: "http://x" }, /not "local"/], [{ storageTool: "cli:x" }, /remote storage/], [{ ticketing: "x" }, /not "none"/], [{ model: "-rf" }, /model/], [{ model: "a b" }, /model/], [{ fetchBudget: "abc" }, /dollars/], [{ fetchBudget: "0" }, /dollars/], [{ postBudget: "99" }, /dollars/], [{ locale: "x y" }, /pt-BR/], [{ titlePrefix: "a\nb" }, /short text/], [{ nope: 1 }, /unknown setting/]]) {
+    assert.throws(() => applySettings(base, patch), re, JSON.stringify(patch));
+  }
+});
+
+test("settings: an error names the field it belongs to, and an empty storage or ticket system means not chosen", () => {
+  for (const [patch, field] of [[{ storage: "http://x" }, "storage"], [{ ticketing: "x" }, "ticketing"], [{ storageTool: "cli:x" }, "storageTool"], [{ model: "-x" }, "model"], [{ fetchBudget: "abc" }, "fetchBudget"], [{ postBudget: "99" }, "postBudget"], [{ locale: "x y" }, "locale"], [{ titlePrefix: "a\nb" }, "titlePrefix"], [{ nope: 1 }, "nope"]]) {
+    assert.throws(() => applySettings(defaults(), patch), (e) => e.field === field && !/nothing was saved/.test(e.message), JSON.stringify(patch));
+  }
+  const withBoth = applySettings(defaults(), { storage: "https://s.example/f", storageTool: "cli:gws", ticketing: "none" });
+  const cleared = applySettings(withBoth, { storage: "", ticketing: " " });
+  assert.deepEqual([cleared.storage, cleared.ticketing], [undefined, undefined]);
+  assert.equal(settingsView(cleared).storage, "");
+});
+
+test("settings: saved to the settings file in one write, and shown back with defaults and range", async () => {
+  const h = home();
+  const saved = await saveSettings({ ticketing: "https://t.example", ticketingTool: "mcp:tix", fetchBudget: "3" });
+  assert.equal(saved.agent.fetchBudgetUsd, 3);
+  const file = JSON.parse(readFileSync(join(h, "config.json"), "utf8"));
+  assert.deepEqual([file.ticketing.tool, file.agent.fetchBudgetUsd], [{ kind: "mcp", name: "tix" }, 3]);
+  await assert.rejects(saveSettings({ model: "-x" }), /model/);
+  assert.equal(JSON.parse(readFileSync(join(h, "config.json"), "utf8")).agent.model, "haiku", "a refused patch writes nothing");
+  const v = settingsView(saved);
+  assert.deepEqual([v.ticketing, v.ticketingTool, v.fetchBudget, v.defaults.fetchBudget, v.range], ["https://t.example", "mcp:tix", 3, 1, [0.01, 50]]);
+  assert.equal(settingsView(null).model, "haiku");
+});
+
+test("settings: the model and the budgets reach the agent for import, restore and posting", async () => {
+  const mirror = home();
+  const config = { agent: { model: "sonnet", fetchBudgetUsd: 2, postBudgetUsd: 0.3 }, ticketing: { kind: "remote", url: "https://t.example", tool: { kind: "mcp", name: "tix" } } };
+  let req;
+  await runTask("import", { link: "https://x.test/a" }, { config, adapter: { name: "fake" }, mirror, execute: async (r) => { req = r; return { status: "failed", message: "x" }; } });
+  assert.deepEqual([req.model, req.budgetUsd], ["sonnet", 2]);
+  const dir = join(mirror, "ABC-1"); (await import("node:fs")).mkdirSync(dir, { recursive: true }); (await import("node:fs")).writeFileSync(join(dir, "r-summary.md"), "s");
+  await runTask("summary", { key: "ABC-1", base: "r" }, { config, adapter: { name: "fake" }, mirror, execute: async (r) => { req = r; return { status: "failed", message: "x" }; } });
+  assert.deepEqual([req.model, req.budgetUsd], ["sonnet", 0.3]);
+  await runTask("import", { link: "https://x.test/a" }, { config: null, adapter: { name: "fake" }, mirror, execute: async (r) => { req = r; return { status: "failed", message: "x" }; } });
+  assert.deepEqual([req.model, req.budgetUsd], ["haiku", 1], "no settings file: the defaults");
+  const { args } = claude.command({ prompt: "p", schema: {}, tool: null, budgetUsd: 2, model: "sonnet" });
+  assert.equal(args[args.indexOf("--model") + 1], "sonnet");
+  assert.throws(() => claude.command({ prompt: "p", schema: {}, tool: null, budgetUsd: 1, model: "--dangerously" }), /model/);
+});

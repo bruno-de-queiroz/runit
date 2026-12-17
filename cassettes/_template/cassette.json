@@ -1,0 +1,13 @@
+{
+  "cassette": "client-name",
+  "client": "Client name",
+  "summary": "One line: what this client's product is and what the cassette teaches the agent.",
+  "version": "1.0.0",
+  "match": { "hosts": ["app.client-name.example.com", "pr-*.preview.client-name.example.com"] },
+  "neverHosts": ["app.client-name.com"],
+  "inputs": {
+    "project": { "label": "Project", "required": true },
+    "identity": { "label": "Team", "plural": "Teams" },
+    "locale": { "default": "en" }
+  }
+}

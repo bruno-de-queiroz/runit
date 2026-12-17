@@ -1,0 +1,13 @@
+{
+  "name": "runit",
+  "owner": {
+    "name": "bruno-de-queiroz"
+  },
+  "plugins": [
+    {
+      "name": "runit",
+      "source": "./",
+      "description": "Agent-driven browser UAT with video evidence, a local dashboard, and per-client knowledge packs (cassettes)."
+    }
+  ]
+}

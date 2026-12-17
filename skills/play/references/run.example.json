@@ -1,0 +1,63 @@
+{
+  "runId": "20261207-1432-ab12",
+  "ticket": { "key": "PJM-123", "title": "Example ticket", "url": "https://tickets.example.com/PJM-123", "provider": "tracker" },
+  "env": { "url": "http://localhost:3001", "name": "local", "project": "example-project", "projectKey": "example-project", "team": "example-team",
+    "journey": "A", "journeyName": "Example team", "locale": "en" },
+  "mode": "verification",
+  "runner": "Jane Doe",
+  "harness": "claude-code",
+  "startedAt": "2026-12-07T14:32:00Z",
+  "finishedAt": "2026-12-07T14:41:10Z",
+  "effort": { "model": "claude-sonnet-5-5", "calls": 61, "input": 520, "output": 14800, "cacheWrite": 120000, "cacheRead": 3100000 },
+  "video": { "path": "20261207-1432-ab12.webm", "link": null },
+  "acs": [
+    {
+      "id": "A1",
+      "text": "The save button is disabled while the form is invalid.",
+      "sourceQuote": "Save is disabled until all required fields are valid",
+      "origin": "ticket",
+      "confidence": 0.92,
+      "testable": true,
+      "preconditions": ["Logged in as a project admin"],
+      "status": "PASS",
+      "reason": "Button had disabled attribute with an empty required field, enabled after filling it.",
+      "steps": [
+        {
+          "n": 1,
+          "action": "Open the form and leave Name empty",
+          "expected": "Save button disabled",
+          "observed": "Save button disabled",
+          "screenshot": "20261207-1432-ab12-A1_step-1.png",
+          "console": [],
+          "network": [],
+          "videoTimestamp": "00:12",
+          "page": "http://localhost:3001/example-project/forms/new",
+          "target": "getByLabel('Name')",
+          "quirk": null,
+          "assertion": { "locator": "getByRole('button', { name: 'Save' })", "expected": "disabled", "observed": "disabled", "passed": true }
+        }
+      ]
+    },
+    {
+      "id": "A2",
+      "text": "A warning banner is shown for unsaved changes (suggested by the agent).",
+      "origin": "proposed",
+      "confidence": 0.4,
+      "testable": true,
+      "preconditions": [],
+      "status": "NOT_RUN",
+      "steps": []
+    }
+  ],
+  "questions": [
+    {
+      "id": "Q1",
+      "severity": "likely-bug",
+      "text": "A 500 response from /api/validate appears when the Name field is cleared. No AC covers this.",
+      "relatedAc": "A1",
+      "screenshot": "20261207-1432-ab12-Q1.png",
+      "videoTimestamp": "00:14",
+      "proposedAc": "Clearing Name must not trigger server errors."
+    }
+  ]
+}

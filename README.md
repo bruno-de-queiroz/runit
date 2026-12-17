@@ -1,0 +1,83 @@
+<p align="center">
+  <img src="assets/logo.svg" alt="runit" width="120">
+</p>
+
+<h1 align="center">runit</h1>
+
+<p align="center"><b>Acceptance testing your agent runs for you, with video proof.</b><br>
+Point it at a ticket and a URL. It checks every criterion in a real browser, records it, and hands you a dashboard.</p>
+
+<p align="center">
+  <a href="https://github.com/bruno-de-queiroz/runit/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/bruno-de-queiroz/runit/ci.yml?branch=main&label=CI&labelColor=141517&color=00d68f"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-00d68f?labelColor=141517"></a>
+  <img alt="Node 22.18 or newer" src="https://img.shields.io/badge/node-%E2%89%A522.18-00d68f?labelColor=141517">
+  <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude%20Code-plugin-7c3aed?labelColor=141517">
+  <img alt="macOS, Linux and WSL2" src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux%20%C2%B7%20WSL2-141517">
+  <img alt="Zero runtime dependencies" src="https://img.shields.io/badge/runtime%20deps-0-ff2e63?labelColor=141517">
+</p>
+
+<p align="center">
+  <img src="assets/dashboard.png" alt="The runit dashboard listing tickets with their pass, fail and blocked counts (sample data)" width="900">
+</p>
+
+<p align="center">
+  <img src="assets/run.png" alt="A run in the dashboard: the recorded clip with one marker per check, and the criteria with their verdicts (sample data)" width="900">
+</p>
+
+## What you get
+
+- **Criteria from the ticket, confirmed by you.** The agent reads the acceptance criteria, lists them, and waits for your yes before it touches the browser.
+- **Video as the evidence.** Every criterion is checked in Chrome on a recording. A pass needs a concrete assertion, and each clip is stamped with its markers, model and token usage.
+- **A local dashboard.** Tickets, runs, clips that jump to the failing moment, criteria, and a generated summary. Light, dark or system theme.
+- **Teams and journeys.** Run the same ticket as different roles, compare them side by side, and replace an earlier run when the setup changes.
+- **Cassettes.** Per-client knowledge packs the agent loads by host, so it knows your product before it clicks.
+- **Nothing to trust with secrets.** runit holds no credentials. Storage and ticket access go through the connectors your agent already has, and everything lives in `~/.runit`.
+
+## Install it with your agent
+
+Paste this into any Claude agent (Claude Code in a terminal, or Claude Desktop's Code tab). The plugin lives at github.com/bruno-de-queiroz/runit.
+
+```text
+Install the runit plugin and set it up for me.
+
+1. Add the plugin marketplace and install the plugin:
+   claude plugin marketplace add bruno-de-queiroz/runit
+   claude plugin install runit@runit
+   If you cannot run those commands yourself, tell me to run them in a terminal, then wait.
+2. Tell me to restart this session so the plugin loads, then run /runit:setup.
+3. /runit:setup must not assume anything. Ask me, one question at a time:
+   - where the test evidence should be stored: only on this machine, or a link to the folder it should go to (any storage your agent can reach);
+   - where my tickets live: the address of my ticket system, or none.
+   Save my answers with the setup command. Do not store passwords, tokens or cookies anywhere: your own connectors hold the access.
+4. For each answer, check that you can actually reach that service with the tools you already have (list them, then do one harmless read). If a connector or tool is missing, tell me exactly what to add and how, and check again after I add it.
+5. Make sure Node.js 22 or newer, Google Chrome and Playwright's ffmpeg are available. Install what is missing, or tell me what to install.
+6. Finish with /runit:doctor and show me its result in plain words.
+```
+
+Nothing is chosen for you: storage and ticketing stay unset until setup records your answers, and setup tells you what it still needs.
+
+Updates: `/runit:doctor` looks for a newer release (one `git ls-remote` on the repository, at most once a day; `RUNIT_NO_UPDATE_CHECK=1` turns it off) and the next session start says so. Releases are cut automatically from conventional commits on `main`.
+
+## Use it
+
+- `/runit:play <TICKET-KEY> --env <url>` runs the test: the agent reads the acceptance criteria from the ticket, confirms them with you, checks each in the browser on video, and opens the dashboard with the result. It can also be asked in plain words ("run UAT on SC-123 at <url>"). If an earlier run of the same ticket covered the same project and journey under another team, it asks whether the new run replaces it.
+- `/runit:dashboard` opens the local dashboard: tickets, runs, clips with their model and token usage, criteria, and the summary. The header button switches between the system, light and dark themes. Data lives in `~/.runit`.
+
+## Cassettes
+
+A cassette is one folder per client: `cassette.md` (what the agent must know about the product), `cassette.json` (which hosts it applies to) and `flowHelpers.js`. They come from the plugin, `~/.runit/cassettes` and sources you add:
+
+- `/runit:source add <git address | folder>` (https or ssh only; a git source is cloned shallow with hooks, links and submodules off, and pinned to its commit), `list`, `update <name>` (shows what changed, then `--apply <commit>` moves the pin to exactly that reviewed commit), `remove <name>`.
+- `/runit:cassette list | match --env <url> | validate [<name>] [--for-share] | export <name> --to <folder>`. Matching looks at the environment's host only; `export` copies into a folder (typically a clone of your shared repo) and never commits or pushes.
+- Adding a source is an act of trust: its `cassette.md` is read as instructions and its `flowHelpers.js` runs in the browser tool.
+- `/runit:train` teaches runit a new client: the agent explores the product read only and writes `facts.json` (fixed fields, one-line items); `train render <name>` generates `cassette.md` from it, and `cassette validate` fails when the two differ. A trained cassette has no `flowHelpers.js` until someone writes one.
+
+`cassettes/_template/` is the starting point for a hand-written one.
+
+## For contributors
+
+`npm ci`, then `npm run typecheck`, `npm run build` and `npm test`. The committed `panel/dist` must match a fresh build, and releases are cut from conventional commits.
+
+## License
+
+[MIT](LICENSE).

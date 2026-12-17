@@ -1,0 +1,12 @@
+name: ci
+# Pull requests: the shared checks. Commits to main run the same checks in release.yml, which then releases.
+on:
+  pull_request:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true # a new push to the same pull request replaces the run in progress
+permissions:
+  contents: read
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml

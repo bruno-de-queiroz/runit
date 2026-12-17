@@ -1,0 +1,30 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { api } from "./api";
+import { AgentTask } from "./types";
+
+export type TaskRequest = { type: "import" | "restore" | "summary" | "write-summary"; params: Record<string, unknown> };
+
+// Start one agent task, follow it once a second until it has an answer, stop it. The server keeps the task; this only reads it.
+// A dialog follows one task by its id: the one it started, or one still running when it was opened (it is then followed to its end).
+// An old finished task is never shown as if it were this dialog's own.
+export function useAgentTask(open: boolean, onDone?: () => void) {
+  const qc = useQueryClient();
+  const [follow, setFollow] = useState<string | null>(null);
+  const read = useQuery({
+    queryKey: ["agent"], enabled: follow !== null || open,
+    queryFn: async () => AgentTask.nullable().parse((await api<{ task: unknown }>("/api/agent")).task),
+    refetchInterval: (q) => (q.state.data && (q.state.data.state === "running" || !q.state.data.answer) ? 1000 : false),
+  });
+  const running = read.data?.state === "running" ? read.data.id : null;
+  useEffect(() => { if (running && follow === null) setFollow(running); }, [running, follow]);
+  const start = useMutation({
+    mutationFn: (req: TaskRequest) => api<{ task: unknown }>("/api/agent", { method: "POST", body: { ...req, confirm: true } }),
+    onSuccess: (t) => { const task = AgentTask.parse(t.task); setFollow(task.id); qc.setQueryData(["agent"], task); },
+  });
+  const stop = useMutation({ mutationFn: (id: string) => api(`/api/agent/${id}`, { method: "DELETE" }), onSuccess: () => qc.invalidateQueries({ queryKey: ["agent"] }) });
+  const task = !start.isPending && read.data && read.data.id === follow ? read.data : null;
+  const done = task?.state === "finished" && task.answer?.status === "done";
+  useEffect(() => { if (done) onDone?.(); }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { task, start, stop, error: start.error?.message ?? stop.error?.message ?? (read.error as Error | null)?.message, reset: () => { setFollow(null); start.reset(); stop.reset(); } };
+}
