@@ -5,7 +5,7 @@ Images: `thumbnail.png` (240x240), `gallery-1-dashboard.png` and `gallery-2-run.
 - **Name:** runit
 - **Website:** https://bruno-de-queiroz.github.io/runit/
 - **Source:** https://github.com/bruno-de-queiroz/runit
-- **Tagline (60 max):** Your agent tests the ticket in a real browser, on video
+- **Tagline (60 max):** Your agent verifies tickets, your repo holds the knowledge
 - **Topics:** Developer Tools, Artificial Intelligence, Testing, Open Source
 - **Description (260 max):** Your agent checks a ticket's acceptance criteria in a real browser, on video. What it knows about your product lives in cassettes you keep in your own repo, so company knowledge never leaves the company. No credentials, no cloud. Open source.
 
