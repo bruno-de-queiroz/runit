@@ -7,7 +7,7 @@ Images: `thumbnail.png` (240x240), `gallery-1-dashboard.png` and `gallery-2-run.
 - **Source:** https://github.com/bruno-de-queiroz/runit
 - **Tagline (60 max):** Your agent tests the ticket in a real browser, on video
 - **Topics:** Developer Tools, Artificial Intelligence, Testing, Open Source
-- **Description (260 max):** Point your Claude agent at a ticket and a URL. runit confirms the acceptance criteria with you, checks each one in a real browser on a recording, and opens a local dashboard with the verdicts. No credentials, no cloud, free and open source.
+- **Description (260 max):** Your agent checks a ticket's acceptance criteria in a real browser, on video. What it knows about your product lives in cassettes you keep in your own repo, so company knowledge never leaves the company. No credentials, no cloud. Open source.
 
 ## First comment
 
@@ -15,7 +15,7 @@ I built runit because verifying a ticket's acceptance criteria is slow, and the 
 
 - Run the same ticket as different roles and compare them
 - Light, dark or system theme
-- Per-client knowledge packs, so the agent knows your product before it clicks
+- Cassettes: what the agent knows about your product (roles, test accounts, quirks, flows) lives in a folder in your own private repo, loaded by host. Company information doesn't need to live outside the company, and runit ships none of it
 - It holds no credentials: storage and tickets go through the connectors your agent already has, and everything stays on your machine in `~/.runit`
 
 It's a Claude Code plugin, MIT licensed. I'd love to hear which ticket systems and flows you'd try it on.
