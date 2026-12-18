@@ -10,7 +10,7 @@ export function Criterion({ run, ac }: { run: Run; ac: Run["acs"][number] }) {
   return (
     <Collapsible defaultOpen={ac.status !== "PASS" && ac.status !== "NOT_RUN"} className={ac.na ? "opacity-60" : undefined}>
       <CollapsibleTrigger className="grid w-full cursor-pointer grid-cols-[16px_auto_minmax(0,1fr)] items-start gap-2 rounded-lg p-2 text-left hover:bg-hover">
-        <span className="mt-0.5"><StatusGlyph status={ac.status} hollow={ac.status === "NOT_RUN"} /></span><span className="font-mono text-mute">{ac.id}</span><span>{ac.sourceQuote || ac.text}</span>
+        <span className="grid h-lh place-items-center"><StatusGlyph status={ac.status} hollow={ac.status === "NOT_RUN"} /></span><span className="font-mono text-mute">{ac.id}</span><span>{ac.sourceQuote || ac.text}</span>
       </CollapsibleTrigger>
       <CollapsiblePanel className="grid gap-2 pb-2 pl-9">
         {ac.carried && <Text tone="muted">Result from the earlier run of {when(ac.fromAt)}; this run did not cover it.</Text>}
