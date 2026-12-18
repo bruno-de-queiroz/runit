@@ -37,8 +37,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # A commit type alone must not release: skip it when nothing the plugin ships changed since the last tag (docs, README, tests, workflows).
+      - id: ships
+        run: echo "changed=$(node scripts/ships-changes.mjs)" >> "$GITHUB_OUTPUT"
       - name: Install the release tooling (not a dependency of the plugin)
+        if: steps.ships.outputs.changed == 'true'
         run: npm install --no-save --no-package-lock semantic-release@24 @semantic-release/exec@6 @semantic-release/git@10 conventional-changelog-conventionalcommits@8
       - run: npx semantic-release
+        if: steps.ships.outputs.changed == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
