@@ -61,18 +61,35 @@ Updates: `/runit:doctor` looks for a newer release (one `git ls-remote` on the r
 ## Use it
 
 - `/runit:play <TICKET-KEY> --env <url>` runs the test: the agent reads the acceptance criteria from the ticket, confirms them with you, checks each in the browser on video, and opens the dashboard with the result. It can also be asked in plain words ("run UAT on SC-123 at <url>"). If an earlier run of the same ticket covered the same project and journey under another team, it asks whether the new run replaces it.
+- `/runit:eject <TICKET-KEY>` turns the ticket's runs into end-to-end tests in the repository you are in. It follows the repository's own e2e setup (framework, folder, login, locator style); if there is none it wires up Playwright Test. What it learns about the repository is kept in the client's cassette (section "End-to-end tests"), so the next run starts from it. Each passing criterion becomes a test asserting exactly what the run proved, failing ones become known failures, and criteria that were never verified get no test.
 - `/runit:dashboard` opens the local dashboard: tickets, runs, clips with their model and token usage, criteria, and the summary. The header button switches between the system, light and dark themes. Data lives in `~/.runit`.
+
+All the commands, by what you do with them (a cassette is one client's knowledge, a run is one recorded test):
+
+| Command | What it does |
+| --- | --- |
+| `/runit:setup` | Gets runit ready: installs what it needs, and asks where evidence is stored and where tickets live. |
+| `/runit:doctor [--env <url>] [--fix]` | Checks this machine and an environment, says how to fix what is not ready, and tells you when a newer runit exists. |
+| `/runit:play <TICKET-KEY> --env <url>` | Plays the test: checks each acceptance criterion in the browser on video. |
+| `/runit:eject <TICKET-KEY>` | Takes a verified ticket out of runit and into the repository's own end-to-end tests. |
+| `/runit:record <url>` | Records a new client into a cassette (`record render <name>` regenerates its `cassette.md`). |
+| `/runit:cassette list \| match \| validate \| export` | Lists cassettes, matches one to an environment, validates them, or exports one to share. |
+| `/runit:source add \| list \| update \| remove` | Manages the places cassettes come from. |
+| `/runit:dashboard [TICKET-KEY]` | Opens the local dashboard. |
+| `/runit:import <folder or link>` | Brings a ticket's runs (and restores deleted clips) into the dashboard. |
+| `/runit:delete <TICKET-KEY> [--local]` | Lists a ticket's local files and deletes them only after you confirm. |
+| `/runit:settings` | Shows or changes storage, tickets, and the background agent's model and budgets. |
 
 ## Cassettes
 
-Company information does not need to live outside the company. runit itself is generic and ships no client knowledge: everything specific to your product lives in cassettes that you own, version in your own private repo, share with your team through `source add`, and update by reviewing a diff before applying it. Teaching runit a new client is `/runit:train`, and the result is a folder you commit to your repo, not a setting on someone else's server.
+Company information does not need to live outside the company. runit itself is generic and ships no client knowledge: everything specific to your product lives in cassettes that you own, version in your own private repo, share with your team through `source add`, and update by reviewing a diff before applying it. Teaching runit a new client is `/runit:record`, and the result is a folder you commit to your repo, not a setting on someone else's server.
 
 A cassette is one folder per client: `cassette.md` (what the agent must know about the product), `cassette.json` (which hosts it applies to) and `flowHelpers.js`. They come from the plugin, `~/.runit/cassettes` and sources you add:
 
 - `/runit:source add <git address | folder>` (https or ssh only; a git source is cloned shallow with hooks, links and submodules off, and pinned to its commit), `list`, `update <name>` (shows what changed, then `--apply <commit>` moves the pin to exactly that reviewed commit), `remove <name>`.
 - `/runit:cassette list | match --env <url> | validate [<name>] [--for-share] | export <name> --to <folder>`. Matching looks at the environment's host only; `export` copies into a folder (typically a clone of your shared repo) and never commits or pushes.
 - Adding a source is an act of trust: its `cassette.md` is read as instructions and its `flowHelpers.js` runs in the browser tool.
-- `/runit:train` teaches runit a new client: the agent explores the product read only and writes `facts.json` (fixed fields, one-line items); `train render <name>` generates `cassette.md` from it, and `cassette validate` fails when the two differ. A trained cassette has no `flowHelpers.js` until someone writes one.
+- `/runit:record` records a new client into a cassette: the agent explores the product read only and writes `facts.json` (fixed fields, one-line items); `record render <name>` generates `cassette.md` from it, and `cassette validate` fails when the two differ. A recorded cassette has no `flowHelpers.js` until someone writes one.
 
 `cassettes/_template/` is the starting point for a hand-written one.
 

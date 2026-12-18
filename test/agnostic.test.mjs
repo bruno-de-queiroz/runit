@@ -38,7 +38,7 @@ test("no program for a storage or ticket service is started by name", () => {
 // 6b: the skill is product-agnostic too. Operations are named by what they do; the agent knows its own tools. Client knowledge
 // lives in cassettes (a separate repository), never in the skill. "Chrome" is the browser runit drives, not a product it talks to.
 test("the skill, its references and scripts name no product", () => {
-  const files = walk(join(ROOT, "skills/play")).filter((f) => /\.(md|mjs|js|json)$/.test(f));
+  const files = [...walk(join(ROOT, "skills/play")), ...walk(join(ROOT, "skills/eject"))].filter((f) => /\.(md|mjs|js|json)$/.test(f));
   const hits = scan(files, names("|merchant|commercetools|laya|gh|mc"));
   assert.deepEqual(hits, []);
 });

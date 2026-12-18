@@ -27,7 +27,7 @@ test("only the user can trigger delete", () => {
 });
 
 test("the skill and the panel only name CLI commands that exist", () => {
-  const text = read("skills/play/SKILL.md") + readdirSync(new URL("../panel/web/components", import.meta.url), { recursive: true }).filter((f) => /\.tsx$/.test(f)).map((f) => read(`panel/web/components/${f}`)).join("\n");
+  const text = read("skills/play/SKILL.md") + read("skills/eject/SKILL.md") + read("skills/eject/references/setup.md") + read("skills/eject/references/write.md") + readdirSync(new URL("../panel/web/components", import.meta.url), { recursive: true }).filter((f) => /\.tsx$/.test(f)).map((f) => read(`panel/web/components/${f}`)).join("\n");
   for (const m of text.matchAll(/lib\/cli\/main\.mjs" (\w+)/g)) assert.ok(Object.hasOwn(COMMANDS, m[1]), m[1]);
-  for (const m of text.matchAll(/\/runit:(\w+)/g)) assert.ok(existsSync(new URL(`../commands/${m[1]}.md`, import.meta.url)) || m[1] === "play", `/runit:${m[1]}`);
+  for (const m of text.matchAll(/\/runit:(\w+)/g)) assert.ok(existsSync(new URL(`../commands/${m[1]}.md`, import.meta.url)) || ["play", "eject"].includes(m[1]), `/runit:${m[1]}`);
 });
