@@ -33,6 +33,21 @@ Point it at a ticket and a URL. It checks every criterion in a real browser, rec
 - **Cassettes: your company's knowledge stays your company's.** What the agent needs to know about your product (roles, test accounts, quirks, flows) lives in a cassette, a folder you keep in your own private git repo and add as a source. The agent loads the right one by host, so it knows your product before it clicks. Nothing about your company is baked into runit, and nothing is sent anywhere but your own repo.
 - **Nothing to trust with secrets.** runit holds no credentials. Storage and ticket access go through the connectors your agent already has, and everything lives in `~/.runit`.
 
+## Feature Comparison
+
+| Tool | Runs in Claude Code/Desktop | Video / Visual Proof | Local Dashboard / Report | Exports to E2E Code |
+| --- | --- | --- | --- | --- |
+| runit | Yes (Plugin) | Video with check markers | Local web UI | Yes (/runit:eject) |
+| [agent-browser](https://agent-browser.dev/) | Yes (Skill) | Video + contact sheets | CLI / artifacts | No |
+| [webapp-uat](https://github.com/tsilverberg/webapp-uat) | Yes (Skill) | Screenshots & logs | Markdown report | No |
+| [Playwright MCP / Agents](https://testdino.com/blog/ai-test-generation-tools) | Yes (MCP) | Screencast & Trace Viewer | Playwright HTML report | Yes (Native .spec.ts) |
+| [AgentQA	CLI compatible](https://github.com/AliSharjeell/AgentQA) | Screenshots & DOM | logs | Desktop GUI + HTML report | No |
+
+### Commercial Platforms (Hosted Equivalents)
+
+If you are open to paid SaaS tools, platforms like Reflect, Mabl, Momentic, Octomind, and QA Wolf offer hosted versions of this workflow—turning tickets or plain-English prompts into browser runs with video evidence, dashboards, and exportable Playwright code.
+
+
 ## Install it with your agent
 
 Paste this into any Claude agent (Claude Code in a terminal, or Claude Desktop's Code tab). The plugin lives at github.com/bruno-de-queiroz/runit.
