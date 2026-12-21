@@ -10,7 +10,7 @@ import { loadLocal } from "../lib/listing.mjs";
 import { createPanel } from "../panel/server.ts";
 
 const run = readFileSync(new URL("../skills/play/references/run.example.json", import.meta.url), "utf8");
-const baseRun = () => JSON.parse(run);
+const baseRun = () => { const b = JSON.parse(run); delete b.session; return b; }; // a run without a session is a session of its own
 // One journey of a run: its name (the team here) and the cassette's Project, as the agent writes them.
 const asTeam = (r, team, project = "p") => { r.env.journeyName = team; r.env.params = [{ label: "Team", value: team }, { label: "Project", value: project }]; return r; };
 
@@ -103,15 +103,15 @@ test("several runs of one team: newest first, and only the newest of that team i
   assert.deepEqual([first.current, second.current], [true, false]);
 });
 
-test("a run holds each team + project combination once: run 0 is the newest of each, run 1 the next-newest", async () => {
+test("the newest result of each journey + parameters combination is current; a run is one testing session, newest first", async () => {
   const base = baseRun();
-  const mk = (runId, team, startedAt) => JSON.stringify(asTeam({ ...base, env: { ...base.env }, runId, startedAt, finishedAt: startedAt }, team));
+  const mk = (runId, team, startedAt) => JSON.stringify(asTeam({ ...base, env: { ...base.env }, runId, session: runId.split("-")[0], startedAt, finishedAt: startedAt }, team));
   const root = store({ "PJM-1": {
     "R1-a-run.json": mk("R1-a", "team-a", "2026-12-01T09:00:00Z"), "R1-b-run.json": mk("R1-b", "team-b", "2026-12-01T09:20:00Z"),
     "R2-a-run.json": mk("R2-a", "team-a", "2026-12-05T09:00:00Z"), "R0-c-run.json": mk("R0-c", "team-c", "2026-11-01T09:00:00Z"),
   } });
   const { runs } = await loadLocal(root);
-  assert.deepEqual(runs[0].runs.map((r) => [r.runId, r.group]), [["R2-a", "0"], ["R1-b", "0"], ["R1-a", "1"], ["R0-c", "0"]]);
+  assert.deepEqual(runs[0].runs.map((r) => [r.runId, r.group, r.current]), [["R2-a", "0", true], ["R1-b", "1", true], ["R1-a", "1", false], ["R0-c", "2", true]]); // R1 held two journeys; R2 re-ran one of them
 });
 
 test("every run lists the ticket's whole criteria; the ones it has no verdict for are NOT_RUN and marked absent", () => {
@@ -190,7 +190,7 @@ test("a run that replaces another turns it into history, so its verdicts stop co
   const files = Object.keys(bodies).map((id) => ({ id, name: `${bodies[id].runId}-run.json`, mimeType: "application/json" }));
   return runsOfFolder("K-1", { id: "f" }, files, async (f) => bodies[f.id]).then((runs) => {
     const by = Object.fromEntries(runs.map((r) => [r.runId, r]));
-    assert.equal(by["R-old"].current, false); assert.equal(by["R-old"].group, "1");
+    assert.equal(by["R-old"].current, false); assert.equal(by["R-old"].group, "2");
     assert.equal(by["R-new"].current, true); assert.equal(by["R-other"].current, true); // a team that replaces nothing still counts
   });
 });
@@ -206,7 +206,7 @@ test("runs are ordered by instant, so a replace holds across different UTC offse
 test("a criterion that one project did not run but another did is covered, not left behind; one nobody ran stays not run", () => {
   const base = baseRun();
   const mk = (runId, project, at, a1, a2, a3) => {
-    const r = structuredClone(base); r.runId = runId; r.startedAt = at; asTeam(r, "T", project); r.env.journey = "A";
+    const r = structuredClone(base); r.runId = runId; r.session = "S"; r.startedAt = at; asTeam(r, "T", project); r.env.journey = "A";
     r.acs = [["A1", a1], ["A2", a2], ["A3", a3]].map(([id, status]) => ({ id, text: id, status, reason: "r", steps: [] })); return r;
   };
   const bodies = { f1: mk("R-on", "on", "2026-12-17T10:00:00Z", "PASS", "NOT_RUN", "NOT_RUN"), f2: mk("R-off", "off", "2026-12-17T10:05:00Z", "NOT_RUN", "FAIL", "NOT_RUN") };

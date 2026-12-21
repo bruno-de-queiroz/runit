@@ -1,5 +1,6 @@
 {
   "runId": "20261207-1432-ab12",
+  "session": "20261207-1432-ab12",
   "ticket": { "key": "PJM-123", "title": "Example ticket", "url": "https://tickets.example.com/PJM-123", "provider": "tracker" },
   "env": { "url": "http://localhost:3001", "name": "local", "journey": "A", "journeyName": "Example journey",
     "params": [{ "label": "Team", "value": "example-team" }, { "label": "Project", "value": "example-project" }, { "label": "Locale", "value": "en" }] },

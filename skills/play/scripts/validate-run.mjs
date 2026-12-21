@@ -33,6 +33,7 @@ export function validateRun(run) {
   for (const k of ["runId", "mode", "startedAt", "runner", "harness"]) {
     if (!filled(run?.[k])) fail(k, "required string");
   }
+  if (run?.session !== undefined && !filled(run.session)) fail("session", "must be a non-empty string: the id all the journeys of one testing session share");
   if (!MODES.includes(run?.mode)) fail("mode", `must be one of ${MODES.join(", ")}`);
   if (!filled(run?.ticket?.key)) fail("ticket.key", "required");
   if (!filled(run?.env?.url)) fail("env.url", "required");
@@ -128,6 +129,8 @@ export function warnRun(run) {
   const stamped = [...(run?.acs ?? []).flatMap((a) => a.steps ?? []), ...(run?.questions ?? [])].some((x) => filled(x.videoTimestamp));
   const out = [];
   if (!filled(run?.env?.journeyName)) out.push(`env.journeyName is missing: add a short name for journey ${run?.env?.journey ?? ""} in the runner's words (two to four words, for example "Store manager"), so runit can use it as the journey's label`);
+  if (!filled(run?.ticket?.url) || !filled(run?.ticket?.provider)) out.push("ticket.url and ticket.provider are missing: write the ticket's link and what the ticket system is called next to ticket.key, so the dashboard can link to it with the right icon");
+  if (!filled(run?.session)) out.push("session is missing: give every journey of this go the same session (the base run id), so the dashboard groups them as one run");
   if (clipped && !stamped) out.push("a clip is recorded but no step has a videoTimestamp, so runit and the clip tags will show no markers (copy each step's `at` from the flow result, see apply-flow-times.mjs)");
   const files = fileRefs(run).map(baseName);
   // Stored data names files; a path differs per machine and per OS (runit reads the last segment, so it still works).

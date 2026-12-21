@@ -154,3 +154,11 @@ test("env.replaces is a non-empty array of other run ids", () => {
   assert.deepEqual(validateRun(run), []);
   for (const bad of ["old-run", [], [""], [run.runId]]) { run.env.replaces = bad; assert.match(validateRun(run).join("\n"), /env\.replaces/); }
 });
+
+test("a run with no ticket link, ticket system or session warns, and stays valid", () => {
+  const run = load();
+  delete run.ticket.url; delete run.ticket.provider; delete run.session;
+  const w = warnRun(run).join("\n");
+  assert.match(w, /ticket\.url and ticket\.provider/); assert.match(w, /session is missing/);
+  assert.deepEqual(validateRun(run), []);
+});
