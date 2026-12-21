@@ -1,6 +1,6 @@
 {
   "name": "runit",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "description": "Agent-driven browser acceptance testing with video evidence, a local dashboard, and per-client knowledge packs (cassettes).",
   "repository": "https://github.com/bruno-de-queiroz/runit",
   "keywords": [
