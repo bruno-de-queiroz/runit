@@ -168,4 +168,4 @@ The same on every machine, so every agent writes the same thing:
 
 ## Reference
 
-`references/run.example.json` shows the exact `run.json` shape. Write `ticket.provider` (what the ticket system is called, as you know it) next to `ticket.key`, `title` and `url`, and `env.cassette` when a cassette applies: the dashboard picks its icon from the provider.
+`references/run.example.json` shows the exact `run.json` shape. Write `ticket.url` and `ticket.provider` (what the ticket system is called, as you know it) next to `ticket.key` and `title`: both are **required** whenever the ticket came from a ticket system (`validate-run` refuses the run without them; only a runner with `ticketing` set to `none` may leave them out), and `env.cassette` when a cassette applies: the dashboard picks its icon from the provider.

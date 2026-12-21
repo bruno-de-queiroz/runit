@@ -10,6 +10,7 @@
 import { NAME as CASSETTE_NAME } from "../../../lib/cassette.mjs";
 import { httpsUrl, PROVIDER } from "../../../lib/url.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
+import { readConfig } from "../../../lib/config.mjs";
 import { isMain } from "../../../lib/is-main.mjs";
 import { baseName } from "../../../lib/platform.mjs";
 
@@ -26,7 +27,9 @@ const filled = (v) => typeof v === "string" && v.trim() !== "";
 // Every clip and screenshot a run names (raw, as stored).
 const fileRefs = (run) => [run?.video?.path, ...(run?.acs ?? []).flatMap((a) => (a.steps ?? []).map((s) => s.screenshot)), ...(run?.questions ?? []).map((q) => q.screenshot)].filter(filled);
 
-export function validateRun(run) {
+// `ticketLink`: the run was read from a ticket system, so it must say where (ticket.url) and what the system is (ticket.provider).
+// It is false only when the runner has no ticket system (the acceptance criteria came from text).
+export function validateRun(run, { ticketLink = false } = {}) {
   const errors = [];
   const fail = (path, msg) => errors.push(`${path}: ${msg}`);
 
@@ -45,6 +48,7 @@ export function validateRun(run) {
   if (run?.env?.cassette != null && !(str(run.env.cassette) && CASSETTE_NAME.test(run.env.cassette))) fail("env.cassette", "must be the name of the cassette used (lowercase letters, digits and \"-\") or left out");
   if (run?.ticket?.url != null && !(str(run.ticket.url) && httpsUrl(run.ticket.url))) fail("ticket.url", "must be an https link or left out");
   if (run?.ticket?.provider != null && !(str(run.ticket.provider) && PROVIDER.test(run.ticket.provider))) fail("ticket.provider", "must be a short plain name of the ticket system or left out");
+  if (ticketLink) for (const k of ["url", "provider"]) if (!filled(run?.ticket?.[k])) fail(`ticket.${k}`, k === "url" ? "required: the ticket's https link, so the dashboard can link to it" : "required: what the ticket system is called (for example the product's name), so the dashboard shows its icon");
   // Real times only: a placeholder that lies after the run, or before it started, is a wrong record.
   const started = Date.parse(run?.startedAt);
   if (filled(run?.startedAt) && Number.isNaN(started)) fail("startedAt", "must be an ISO date-time");
@@ -129,7 +133,6 @@ export function warnRun(run) {
   const stamped = [...(run?.acs ?? []).flatMap((a) => a.steps ?? []), ...(run?.questions ?? [])].some((x) => filled(x.videoTimestamp));
   const out = [];
   if (!filled(run?.env?.journeyName)) out.push(`env.journeyName is missing: add a short name for journey ${run?.env?.journey ?? ""} in the runner's words (two to four words, for example "Store manager"), so runit can use it as the journey's label`);
-  if (!filled(run?.ticket?.url) || !filled(run?.ticket?.provider)) out.push("ticket.url and ticket.provider are missing: write the ticket's link and what the ticket system is called next to ticket.key, so the dashboard can link to it with the right icon");
   if (!filled(run?.session)) out.push("session is missing: give every journey of this go the same session (the base run id), so the dashboard groups them as one run");
   if (clipped && !stamped) out.push("a clip is recorded but no step has a videoTimestamp, so runit and the clip tags will show no markers (copy each step's `at` from the flow result, see apply-flow-times.mjs)");
   const files = fileRefs(run).map(baseName);
@@ -168,7 +171,7 @@ if (isMain(import.meta.url)) {
     if (changed.length) writeFileSync(file, JSON.stringify(run, null, 2) + "\n");
     if (changed.length) console.log(`downgraded: ${changed.join(", ")}`);
   }
-  const errors = validateRun(run);
+  const errors = validateRun(run, { ticketLink: readConfig()?.ticketing?.kind !== "none" });
   if (errors.length) {
     console.error(errors.map((e) => `- ${e}`).join("\n"));
     process.exit(1);

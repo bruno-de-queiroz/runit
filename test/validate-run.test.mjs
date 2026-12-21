@@ -155,10 +155,17 @@ test("env.replaces is a non-empty array of other run ids", () => {
   for (const bad of ["old-run", [], [""], [run.runId]]) { run.env.replaces = bad; assert.match(validateRun(run).join("\n"), /env\.replaces/); }
 });
 
-test("a run with no ticket link, ticket system or session warns, and stays valid", () => {
+test("a run read from a ticket system must carry the ticket's link and the system's name; with no ticket system it need not", () => {
   const run = load();
-  delete run.ticket.url; delete run.ticket.provider; delete run.session;
-  const w = warnRun(run).join("\n");
-  assert.match(w, /ticket\.url and ticket\.provider/); assert.match(w, /session is missing/);
+  assert.deepEqual(validateRun(run, { ticketLink: true }), []);
+  delete run.ticket.url; delete run.ticket.provider;
+  const e = validateRun(run, { ticketLink: true }).join("\n");
+  assert.match(e, /ticket\.url: required/); assert.match(e, /ticket\.provider: required/);
+  assert.deepEqual(validateRun(run), []); // no ticket system: the criteria came from text
+});
+
+test("a run with no session warns, and stays valid", () => {
+  const run = load(); delete run.session;
+  assert.match(warnRun(run).join("\n"), /session is missing/);
   assert.deepEqual(validateRun(run), []);
 });
