@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { agentQuery } from "./queries";
 import { AgentTask } from "./types";
 
 export type TaskRequest = { type: "import" | "restore" | "summary" | "write-summary"; params: Record<string, unknown> };
@@ -11,11 +12,7 @@ export type TaskRequest = { type: "import" | "restore" | "summary" | "write-summ
 export function useAgentTask(open: boolean, onDone?: () => void) {
   const qc = useQueryClient();
   const [follow, setFollow] = useState<string | null>(null);
-  const read = useQuery({
-    queryKey: ["agent"], enabled: follow !== null || open,
-    queryFn: async () => AgentTask.nullable().parse((await api<{ task: unknown }>("/api/agent")).task),
-    refetchInterval: (q) => (q.state.data && (q.state.data.state === "running" || !q.state.data.answer) ? 1000 : false),
-  });
+  const read = useQuery({ ...agentQuery, enabled: follow !== null || open });
   const running = read.data?.state === "running" ? read.data.id : null;
   useEffect(() => { if (running && follow === null) setFollow(running); }, [running, follow]);
   const start = useMutation({

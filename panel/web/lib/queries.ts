@@ -1,9 +1,16 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "./api";
-import { Active, Settings } from "./types";
+import { Active, AgentTask, Settings } from "./types";
 
 export const settingsQuery = queryOptions({ queryKey: ["settings"], queryFn: async () => Settings.parse((await api<{ settings: unknown }>("/api/settings")).settings) });
 export const activeQuery = queryOptions({ queryKey: ["active"], refetchInterval: 5000, queryFn: async () => Active.parse((await api<{ active: unknown }>("/api/active")).active) });
+
+// The background agent's one task (the server keeps it): read once, then every second while it runs or has no answer yet.
+export const agentQuery = queryOptions({
+  queryKey: ["agent"],
+  queryFn: async () => AgentTask.nullable().parse((await api<{ task: unknown }>("/api/agent")).task),
+  refetchInterval: (q) => (q.state.data && (q.state.data.state === "running" || !q.state.data.answer) ? 1000 : false),
+});
 
 // Brand marks for the places runs are held (a lookup the server ships); unknown providers get a neutral icon.
 export type Marks = { aliases: Record<string, string>; icons: Record<string, { body: string; width: number; height: number }> };

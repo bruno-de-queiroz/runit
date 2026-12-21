@@ -7,8 +7,9 @@ import { useState } from "react";
 import { Button } from "../atoms/Button";
 import { getTheme, nextTheme } from "../../lib/theme";
 import { LiveLink } from "../molecules/LiveLink";
+import { AgentLink } from "./AgentLink";
 
-// Logo, the search of the list (kept in the URL as ?q=), Settings and the live run.
+// Logo, the search of the list (kept in the URL as ?q=), Settings and the background agent at work and the live run.
 export function Header() {
   const navigate = useNavigate();
   const [theme, setTheme] = useState(getTheme);
@@ -23,6 +24,7 @@ export function Header() {
           onChange={(e) => void navigate({ to: "/", search: (p: Record<string, unknown>) => ({ ...p, q: e.target.value || undefined }), replace: true })} />
       </label>
       <div className="ml-auto flex items-center gap-3">
+        <AgentLink />
         <LiveLink />
         <Button variant="text" icon onClick={() => setTheme(nextTheme(theme))} aria-label={`Theme: ${theme}. Change it`} title={`Theme: ${theme}`}><Icon name={theme === "light" ? "sun" : theme === "dark" ? "moon" : "auto"} /></Button>
         <LinkButton variant="text" icon href="/settings" onClick={(e) => { e.preventDefault(); void navigate({ to: "/settings" }); }} aria-label="Settings" title="Settings"><Icon name="settings" /></LinkButton>
