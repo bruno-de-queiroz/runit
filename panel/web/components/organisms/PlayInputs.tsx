@@ -48,7 +48,7 @@ export function PlayInputs({ ticketKey, settings, busy, cassette, onCassette, on
         {text("journeys", "Journeys", "One or more, separated by commas. Each journey is one run", "Store manager, Viewer")}
         {inputs.map((d) => (
           <form.Field key={`${chosen?.name}.${d.name}`} name={`extra.${d.name}` as `extra.${string}`}>{(f) => (
-            <Field layout="row" name={d.name} label={d.list && d.plural ? d.plural : d.label} hint={[d.hint, d.list ? "One or more, separated by commas" : "", d.required ? "" : d.default ? `Optional. Default ${d.default}` : "Optional"].filter(Boolean).join(". ")}>
+            <Field layout="row" name={d.name} label={d.list && d.plural ? d.plural : d.label} hint={[d.hint, d.list ? "One or more, separated by commas" : "", d.required ? "Required" : d.default ? `Optional. Default ${d.default}` : "Optional"].filter(Boolean).join(". ")}>
               <Input value={String(f.state.value ?? "")} maxLength={300} spellCheck={false} onChange={(e) => f.handleChange(e.target.value as never)} />
             </Field>
           )}</form.Field>
