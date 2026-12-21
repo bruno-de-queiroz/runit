@@ -30,7 +30,6 @@ test("a play request is refused before any agent starts when it is not a plain d
     [{ ...good, project: "x\ny" }],
   ];
   for (const [params] of cases) assert.equal((await runTask("play", params, { config, adapter, mirror, active: idle, execute: never })).status, "failed", JSON.stringify(params));
-  assert.match((await runTask("play", good, { config: { ...config, ticketing: undefined }, adapter, mirror, active: idle, execute: never })).message, /setup|ticketing/);
 });
 
 test("a new play run is refused while another run holds the active marker; a resumed turn is not", async () => {
@@ -44,22 +43,22 @@ test("a new play run is refused while another run holds the active marker; a res
 test("the first turn's prompt holds only the validated inputs, quoted as data, and the rules a headless run needs", async () => {
   let req;
   await runTask("play", { ...good, project: "Checkout", answers: [{ id: "team-admin", answer: "can edit" }] }, { config, adapter, mirror: mirrorWith(), active: idle, execute: async (r) => { req = r; return { status: "failed", message: "x" }; } });
-  assert.match(req.prompt, /The tool to use is the MCP server "tix"/); assert.match(req.prompt, /Read the ticket only with that tool/); assert.match(req.prompt, /--dry-run/); assert.match(req.prompt, /Nobody can answer inside this run/); assert.match(req.prompt, /"run-criteria"/);
+  assert.match(req.prompt, /Reading the ticket is up to you/); assert.match(req.prompt, /end the turn with status "needs_input"/); assert.match(req.prompt, /--dry-run/); assert.match(req.prompt, /Nobody can answer inside this run/); assert.match(req.prompt, /"run-criteria"/);
   assert.match(req.prompt, new RegExp(`ticket "${KEY}"`)); assert.match(req.prompt, /teams \["Admin","Viewer"\]/); assert.match(req.prompt, /project "Checkout"/); assert.match(req.prompt, /team-admin: "can edit"/);
-  assert.equal(req.budgetUsd, 5); assert.equal(req.model, "haiku"); assert.equal(req.timeoutMs, 3_600_000); assert.deepEqual(req.tool, { kind: "mcp", name: "tix" });
+  assert.equal(req.budgetUsd, 5); assert.equal(req.model, "haiku"); assert.equal(req.timeoutMs, 3_600_000); assert.equal(req.tool, undefined);
 });
 
-test("claude adapter, play: the plugin loads, the session is kept, a follow-up resumes it, hooks stay off, only runit scripts, the browser and the ticket tool run unasked", () => {
-  const first = claude.command({ prompt: "p", schema: {}, tool: { kind: "mcp", name: "tix" }, budgetUsd: 5, model: "haiku", play: { root: "/Users/me/runit" } });
+test("claude adapter, play: the plugin loads, the session is kept, a follow-up resumes it, hooks stay off, and runit allows no MCP tool or open Bash of its own (the user's settings decide)", () => {
+  const first = claude.command({ prompt: "p", schema: {}, budgetUsd: 5, model: "haiku", play: { root: "/Users/me/runit" } });
   const a = first.args.join(" ");
   assert.match(a, /--plugin-dir \/Users\/me\/runit/); assert.doesNotMatch(a, /--no-session-persistence|--disable-slash-commands|--resume/);
   assert.match(a, /disableAllHooks/); assert.match(a, /--setting-sources user/); assert.match(a, /--permission-mode acceptEdits/);
-  assert.match(a, /Bash\(node \/Users\/me\/runit\/\*\)/); assert.match(a, /mcp__plugin_runit_playwright__\*/); assert.match(a, /mcp__tix__\*/);
-  assert.doesNotMatch(a, /Bash\(\*\)|mcp__\*/); assert.equal(first.stdin, "p");
-  const again = claude.command({ prompt: "p", schema: {}, tool: { kind: "cli", name: "tixcli" }, budgetUsd: 5, model: "haiku", play: { root: "/Users/me/runit", session: SESSION } }).args.join(" ");
-  assert.match(again, new RegExp(`--resume ${SESSION}`)); assert.match(again, /Bash\(tixcli \*\)/);
-  const bad = (play, tool = null) => assert.throws(() => claude.command({ prompt: "p", schema: {}, tool, budgetUsd: 1, model: "haiku", play }));
-  bad({ root: '/x"; echo' }); bad({ root: "/x", session: "--dangerously-skip-permissions" }); bad({ root: "/x" }, { kind: "cli", name: "a b" });
+  assert.match(a, /Bash\(node \/Users\/me\/runit\/\*\)/); assert.match(a, /mcp__plugin_runit_playwright__\*/); assert.doesNotMatch(a, / mcp__\* /); assert.match(a, /--disallowedTools mcp__playwright__\*/);
+  assert.doesNotMatch(a, /Bash\(\*\)|Bash\(node \*\)/); assert.match(first.stdin, /^p/);
+  const again = claude.command({ prompt: "p", schema: {}, budgetUsd: 5, model: "haiku", play: { root: "/Users/me/runit", session: SESSION } }).args.join(" ");
+  assert.match(again, new RegExp(`--resume ${SESSION}`));
+  const bad = (play) => assert.throws(() => claude.command({ prompt: "p", schema: {}, budgetUsd: 1, model: "haiku", play }));
+  bad({ root: '/x"; echo' }); bad({ root: "/x", session: "--dangerously-skip-permissions" });
 });
 
 test("the session id comes from the agent's start event and goes back on every answer, whatever the model said", async () => {
