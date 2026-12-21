@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { localFiles, onlyRemote, remoteOf, type Run, type Ticket } from "../../lib/runs";
-import { Button, buttonClass } from "../atoms/Button";
+import { Button } from "../atoms/Button";
 import { AgentDialog } from "./AgentDialog";
 import { DeleteDialog } from "./DeleteDialog";
 import { SummaryDialog } from "./SummaryDialog";
@@ -14,7 +14,6 @@ export function RunActions({ ticket, run, inRun }: { ticket: Ticket; run: Run; i
   const close = () => setDialog(null);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Link to="/$key/play" params={{ key: ticket.key }} className={buttonClass()} title="Run the play skill on this ticket again, step by step (a dry run)">Play</Link>
       <Button onClick={() => setDialog("summary")}>Summary</Button>
       {onlyRemote(run) && remote?.url && <Button onClick={() => setDialog("restore")}>Restore deleted files</Button>}
       {localFiles(run).length > 0 && <Button variant="dangerQuiet" onClick={() => setDialog("free")}>Delete</Button>}
