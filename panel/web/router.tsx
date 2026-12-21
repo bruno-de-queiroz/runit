@@ -9,6 +9,7 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { TicketPage } from "./pages/TicketPage";
 import { LocalPage } from "./pages/LocalPage";
 import { PlayPage } from "./pages/PlayPage";
+import { StaleNotice } from "./components/molecules/StaleNotice";
 import { DropZone } from "./components/organisms/DropZone";
 import { NotFound, RouteError } from "./components/organisms/RouteFallbacks";
 
@@ -16,7 +17,7 @@ import { NotFound, RouteError } from "./components/organisms/RouteFallbacks";
 // Every page uses the full width. The detail pages go edge to edge under the header (their side panel is full height); the others have a 24px margin.
 function Layout() {
   const wide = useRouterState({ select: (s) => s.matches.some((m) => m.routeId === "/$key" || m.routeId === "/$key/$run" || m.routeId === "/local") });
-  return <><WaveBackdrop /><Header /><DropZone /><main id="main" tabIndex={-1} className={cx(wide ? "[--head:61px]" : "px-6 py-6")}><Outlet /></main></>;
+  return <><WaveBackdrop /><Header /><StaleNotice /><DropZone /><main id="main" tabIndex={-1} className={cx(wide ? "[--head:61px]" : "px-6 py-6")}><Outlet /></main></>;
 }
 const root = createRootRoute({ component: Layout, notFoundComponent: NotFound, errorComponent: RouteError });
 const list = createRoute({ getParentRoute: () => root, path: "/", validateSearch: listSearch, component: ListPage });

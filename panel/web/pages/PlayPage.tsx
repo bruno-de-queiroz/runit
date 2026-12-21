@@ -7,9 +7,9 @@ import { read, write } from "../lib/stored";
 import { STEPS, type AgentTask } from "../lib/types";
 import { Badge } from "../components/atoms/Badge";
 import { Button } from "../components/atoms/Button";
-import { Input } from "../components/atoms/Input";
 import { Logo } from "../components/atoms/Logo";
 import { Text } from "../components/atoms/Text";
+import { CriteriaChecklist } from "../components/molecules/CriteriaChecklist";
 import { Notice } from "../components/molecules/Notice";
 import { Questions } from "../components/molecules/Questions";
 import { PlayInputs, type PlayBase } from "../components/organisms/PlayInputs";
@@ -38,8 +38,6 @@ export function PlayPage() {
   useEffect(() => { const on = (e: StorageEvent) => { if (e.key === "runit.playDismissed") setDismissed(e.newValue); }; window.addEventListener("storage", on); return () => window.removeEventListener("storage", on); }, []);
   const again = (id: string) => { write("runit.playDismissed", id); setDismissed(id); stop.reset(); start.reset(); };
   const answer = mine?.state === "finished" ? mine.answer : null;
-  const [change, setChange] = useState(false);
-  const [edit, setEdit] = useState("");
   // This page is showing the task: the header leaves it to us, and what was shown (a result, a failure) is not reported again. A question is not an outcome: it stays pending.
   useEffect(() => { if (!mine) return; qc.setQueryData(agentWatchedQuery.queryKey, mine.id); return () => { qc.setQueryData(agentWatchedQuery.queryKey, null); }; }, [mine?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (mine && answer && (answer.status === "done" || answer.status === "failed")) markAgentSeen(qc, mine.id); }, [mine?.id, answer?.status]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -53,7 +51,6 @@ export function PlayPage() {
   const resume = (answers: { id: string; answer: string }[]) => {
     if (!base || !answer?.session) return;
     go(base, { session: answer.session, answers, ...(a?.startedAt ? { since: a.startedAt } : {}) });
-    setChange(false); setEdit("");
   };
 
   // Abandon a run that is waiting for the runner: a fresh run with the same inputs (the server clears this ticket's old marker).
@@ -88,19 +85,13 @@ export function PlayPage() {
     <Notice tone="wait" title="Needs a login" detail={`${answer.message}. ${answer.login?.how ?? "Log in in the Chrome window that opened, then press Continue."}`.trim()}
       action={<Button variant="primary" disabled={start.isPending} onClick={() => resume([{ id: "continue", answer: "continue" }])}>Continue</Button>} />
   );
-  else if (answer.status === "needs_input" && checkpoint) panel = (
+  else if (answer.status === "needs_input" && checkpoint && a?.acs?.length) panel = (
     <Notice tone="wait" title="Run these criteria?" detail={answer.message}>
-      <div className="grid gap-2">
-        <Text tone="muted">{checkpoint.text}</Text>
-        {change && <Input value={edit} onChange={(e) => setEdit(e.target.value)} maxLength={300} placeholder="What should change?" />}
-        <div className="flex flex-wrap gap-2">
-          <Button variant="primary" disabled={start.isPending} onClick={() => resume([{ id: "run-criteria", answer: "Run these criteria" }])}>Run these criteria</Button>
-          {change ? <Button disabled={start.isPending || !edit.trim()} onClick={() => resume([{ id: "run-criteria", answer: `Change them: ${edit.trim()}` }])}>Send the change</Button> : <Button onClick={() => setChange(true)}>Change them</Button>}
-        </div>
-      </div>
+      <CriteriaChecklist key={mine.id} acs={a.acs} busy={start.isPending}
+        onRun={(text) => resume([{ id: "run-criteria", answer: text }])} onChange={(what) => resume([{ id: "run-criteria", answer: `Change them: ${what}` }])} />
     </Notice>
   );
-  else if (answer.status === "needs_input") panel = <Notice tone="wait" title="Needs your input" detail={answer.message}><Questions key={mine.id} questions={answer.questions ?? []} onAnswer={resume} /></Notice>;
+  else if (answer.status === "needs_input") panel = <Notice tone="wait" title={checkpoint ? "Run these criteria?" : "Needs your input"} detail={answer.message}><Questions key={mine.id} questions={answer.questions ?? []} onAnswer={resume} /></Notice>;
   else panel = (
     <Notice tone="bad" title="It did not work" detail={answer.message} action={<Button onClick={() => again(mine.id)}>Start again</Button>} />
   );
@@ -114,7 +105,7 @@ export function PlayPage() {
       <Text tone="muted">{mine ? "An agent tests this ticket in the browser, one step at a time. It stops and asks when it needs you. This page updates by itself and keeps its place if you refresh." : "Start a dry run of the play skill from here. The agent reads the ticket, lists the acceptance criteria for you to confirm, then tests each team's journey in a browser."}</Text>
       {error && <Notice tone="bad" title="Could not do that" detail={error} />}
       {missingBase && <Notice tone="wait" title="This browser lost the run's inputs" detail="Stop it and start the run again from this page." />}
-      <RunProgress at={at} a={a?.key === key || !key ? a : null} known={known} steps={DRY_STEPS}>{panel}</RunProgress>
+      <RunProgress at={at} a={a?.key === key || !key ? a : null} known={known} steps={DRY_STEPS} criteria={!(checkpoint && a?.acs?.length)}>{panel}</RunProgress>
     </div>
   );
 }

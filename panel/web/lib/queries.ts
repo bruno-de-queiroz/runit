@@ -3,6 +3,8 @@ import { api } from "./api";
 import { Active, AgentTask, Settings } from "./types";
 
 export const settingsQuery = queryOptions({ queryKey: ["settings"], queryFn: async () => Settings.parse((await api<{ settings: unknown }>("/api/settings")).settings) });
+// Which runit is answering: when it is not the one that served this page, the page is out of date (the server was restarted or updated).
+export const serverQuery = queryOptions({ queryKey: ["server"], refetchInterval: 10_000, queryFn: async () => { const d = (await api<{ runit: { version: string; pid: number } }>("/api/active")).runit; return `${d.version} ${d.pid}`; } });
 export const activeQuery = queryOptions({ queryKey: ["active"], refetchInterval: 5000, queryFn: async () => Active.parse((await api<{ active: unknown }>("/api/active")).active) });
 
 // The background agent's one task (the server keeps it): every second while it runs or has no answer yet, every few seconds otherwise, so a tab
