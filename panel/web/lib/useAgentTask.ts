@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api } from "./api";
-import { agentQuery } from "./queries";
+import { agentQuery, markAgentSeen } from "./queries";
 import { AgentTask } from "./types";
 
 export type TaskRequest = { type: "import" | "restore" | "summary" | "write-summary"; params: Record<string, unknown> };
@@ -22,6 +22,8 @@ export function useAgentTask(open: boolean, onDone?: () => void) {
   const stop = useMutation({ mutationFn: (id: string) => api(`/api/agent/${id}`, { method: "DELETE" }), onSuccess: () => qc.invalidateQueries({ queryKey: ["agent"] }) });
   const task = !start.isPending && read.data && read.data.id === follow ? read.data : null;
   const done = task?.state === "finished" && task.answer?.status === "done";
+  // A dialog shows its own task's outcome, so the header does not report it again.
+  useEffect(() => { if (task?.state === "finished" && task.answer) markAgentSeen(qc, task.id); }, [task?.id, task?.state, task?.answer]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (done) onDone?.(); }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
   return { task, start, stop, error: start.error?.message ?? stop.error?.message ?? (read.error as Error | null)?.message, reset: () => { setFollow(null); start.reset(); stop.reset(); } };
 }

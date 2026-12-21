@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { Active, AgentTask, Settings } from "./types";
 
@@ -11,6 +11,11 @@ export const agentQuery = queryOptions({
   queryFn: async () => AgentTask.nullable().parse((await api<{ task: unknown }>("/api/agent")).task),
   refetchInterval: (q) => (q.state.data && (q.state.data.state === "running" || !q.state.data.answer) ? 1000 : false),
 });
+
+// The last agent task whose outcome the runner has seen (kept in this browser), so a finished task is reported once, wherever it was watched.
+import { read, write } from "./stored";
+export const agentSeenQuery = queryOptions({ queryKey: ["agentSeen"], staleTime: Infinity, queryFn: () => read("runit.agentSeen") });
+export const markAgentSeen = (qc: QueryClient, id: string) => { write("runit.agentSeen", id); qc.setQueryData(agentSeenQuery.queryKey, id); };
 
 // Brand marks for the places runs are held (a lookup the server ships); unknown providers get a neutral icon.
 export type Marks = { aliases: Record<string, string>; icons: Record<string, { body: string; width: number; height: number }> };
