@@ -47,14 +47,14 @@ export function PlayPage() {
   useEffect(() => { if (!mine) return; qc.setQueryData(agentWatchedQuery.queryKey, mine.id); return () => { qc.setQueryData(agentWatchedQuery.queryKey, null); }; }, [mine?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (mine && answer && (answer.status === "done" || answer.status === "failed")) markAgentSeen(qc, mine.id); }, [mine?.id, answer?.status]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setOff(new Set()); }, [mine?.id]);
+  // Once the server has the task (a start that fails keeps the form and its error), the page takes the ticket's own address.
+  useEffect(() => { if (!routeKey && mine?.key) void navigate({ to: "/$key/play", params: { key: mine.key }, replace: true }); }, [routeKey, mine?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   if (isPending) return null;
 
   const key = routeKey ?? mine?.key;
   const base: PlayBase | null = mine?.inputs ?? null; // kept by the server with the task, so any tab can answer
   const go = (b: PlayBase, extra: Record<string, unknown> = {}) => start.mutate({ type: "play", params: { ...b, dryRun: true, ...extra } });
   const begin = (b: PlayBase) => go(b);
-  // Once the server has the task (a start that fails keeps the form and its error), the page takes the ticket's own address.
-  useEffect(() => { if (!routeKey && mine?.key) void navigate({ to: "/$key/play", params: { key: mine.key }, replace: true }); }, [routeKey, mine?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   // The next turn of the same run: the agent's session, the runner's answers, and when the run began (the marker the skill wrote).
   const resume = (answers: { id: string; answer: string }[]) => {
     if (!base || !answer?.session) return;

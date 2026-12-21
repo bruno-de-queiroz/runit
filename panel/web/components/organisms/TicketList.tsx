@@ -13,7 +13,7 @@ import { runsQuery } from "../../lib/queries";
 
 // The list's whole state is the URL: /?tab=fail&journey=x&p={"Team":"y"}&q=abc&sort=ticket&dir=asc. Defaults are left out. `p` holds the filters on what a cassette asked for, by label.
 export const listSearch = z.object({
-  tab: z.enum(["all", "fail", "unverified", "pass"]).optional(), journey: z.string().optional(), env: z.string().optional(), q: z.string().optional(), p: z.record(z.string(), z.string()).optional(),
+  tab: z.enum(["all", "fail", "unverified", "pass"]).optional(), journey: z.string().optional(), cassette: z.string().optional(), env: z.string().optional(), q: z.string().optional(), p: z.record(z.string(), z.string()).optional(),
   sort: z.enum(["ticket", "last"]).optional(), dir: z.enum(["asc", "desc"]).optional(),
 });
 type ListSearch = z.infer<typeof listSearch>;
@@ -27,13 +27,13 @@ export function TicketList({ search, bulk }: { search: ListSearch; bulk: (picked
   if (isPending) return <div aria-busy="true" aria-label="Loading local runs" className="grid gap-3">{Array.from({ length: 7 }, (_, i) => <div key={i} className="h-14 animate-pulse rounded-lg bg-chip" />)}</div>;
   if (error) return <EmptyState title="Could not read the local runs" action={<Button variant="primary" onClick={() => void refetch()}>Try again</Button>}>{error.message} The runs are read from ~/.runit/tickets/. Check that the panel server is running, then try again.</EmptyState>;
 
-  const tab: Tab = search.tab ?? "all", filters = { journey: search.journey, env: search.env, q: search.q, p: search.p };
+  const tab: Tab = search.tab ?? "all", filters = { journey: search.journey, cassette: search.cassette, env: search.env, q: search.q, p: search.p };
   const inFilters = matching(data.keys, filters);
   const counts = { all: inFilters.length, fail: 0, unverified: 0, pass: 0 };
   for (const t of inFilters) { const c = classify(t); if (c !== "none") counts[c]++; }
   const shown = sorted(inFilters.filter((t) => tab === "all" || classify(t) === tab), { sort: search.sort ?? "last", dir: search.dir ?? DEFAULT_DIR[search.sort ?? "last"] });
-  const narrowed = tab !== "all" || !!(search.journey || search.env || search.q || (search.p && Object.keys(search.p).length));
-  const options = { journey: distinct(data.keys, (r) => r.env.journeyName), env: distinct(data.keys, (r) => r.env.host), params: paramOptions(data.keys) };
+  const narrowed = tab !== "all" || !!(search.journey || search.cassette || search.env || search.q || (search.p && Object.keys(search.p).length));
+  const options = { journey: distinct(data.keys, (r) => r.env.journeyName), cassette: distinct(data.keys, (r) => r.env.cassette), env: distinct(data.keys, (r) => r.env.host), params: paramOptions(data.keys) };
   const pickedTickets = shown.filter((t) => picked.has(t.key));
   const sortBy = (col: "ticket" | "last") => { const cur = search.sort ?? "last", dir = search.dir ?? DEFAULT_DIR[cur]; const next = cur === col ? (dir === "asc" ? "desc" : "asc") : DEFAULT_DIR[col]; set({ sort: col === "last" && next === "desc" ? undefined : col, dir: next === DEFAULT_DIR[col] ? undefined : next }); };
 
@@ -44,11 +44,11 @@ export function TicketList({ search, bulk }: { search: ListSearch; bulk: (picked
         description="Paste the link to the ticket's runs. An agent on this machine fetches the run files with the tools you already allow. runit then brings in the verdicts, criteria and clip names, and links the clips and screenshots to where they are held." />
       <FilterBar tab={tab} counts={counts} onTab={(t) => set({ tab: t === "all" ? undefined : t })} filters={filters} options={options} onFilter={(k, v) => set({ [k]: v })} onParam={(label, v) => { const { [label]: _drop, ...rest } = search.p ?? {}; set({ p: v ? { ...rest, [label]: v } : Object.keys(rest).length ? rest : undefined }); }}
         selection={pickedTickets.length > 0 ? <><Text tone="muted">{pickedTickets.length} selected</Text>{bulk(pickedTickets, () => setPicked(new Set()))}<Button variant="text" onClick={() => setPicked(new Set())}>Clear selection</Button></> : undefined}
-        onClear={narrowed ? () => set({ tab: undefined, journey: undefined, p: undefined, env: undefined, q: undefined }) : undefined} />
+        onClear={narrowed ? () => set({ tab: undefined, journey: undefined, cassette: undefined, p: undefined, env: undefined, q: undefined }) : undefined} />
       {shown.length
         ? <TicketTable tickets={shown} sort={{ sort: search.sort ?? "last", dir: search.dir ?? DEFAULT_DIR[search.sort ?? "last"] }} onSort={sortBy} picked={picked}
             onPick={(keys, on) => setPicked((p) => { const n = new Set(p); for (const k of keys) on ? n.add(k) : n.delete(k); return n; })} />
-        : <EmptyState title="No tickets match" action={narrowed ? <Button onClick={() => set({ tab: undefined, journey: undefined, p: undefined, env: undefined, q: undefined })}>Clear filters</Button> : undefined}>{narrowed ? "Try another tab or clear the filters." : "There are no runs in ~/.runit/tickets yet. They appear here as soon as the agent records one."}</EmptyState>}
+        : <EmptyState title="No tickets match" action={narrowed ? <Button onClick={() => set({ tab: undefined, journey: undefined, cassette: undefined, p: undefined, env: undefined, q: undefined })}>Clear filters</Button> : undefined}>{narrowed ? "Try another tab or clear the filters." : "There are no runs in ~/.runit/tickets yet. They appear here as soon as the agent records one."}</EmptyState>}
     </div>
   );
 }

@@ -14,7 +14,7 @@ const Remote = z.object({ url: z.string().optional(), id: z.string().optional(),
 export const Run = z.object({
   id: z.string(), key: z.string(), slug: z.string(), runId: z.string(), group: z.string(), current: z.boolean(),
   ticket: z.object({ key: z.string().optional(), title: z.string().optional(), url: z.string().optional(), provider: z.string().optional() }).partial().optional(),
-  env: z.object({ host: z.string(), name: z.string().optional(), url: z.string().optional(), journey: z.string().optional(), journeyName: z.string().optional(), params: z.array(z.object({ label: z.string(), value: z.string() })) }),
+  env: z.object({ host: z.string(), name: z.string().optional(), url: z.string().optional(), journey: z.string().optional(), journeyName: z.string().optional(), cassette: z.string().optional(), params: z.array(z.object({ label: z.string(), value: z.string() })) }),
   mode: z.string().optional(), runner: z.string().optional(), startedAt: z.string().optional(), finishedAt: z.string().nullable().optional(),
   counts: z.record(z.string(), z.number()).transform((c) => c as Partial<Record<Status, number>>),
   effort: Usage.nullable().optional().catch(null),
@@ -56,11 +56,11 @@ export const runsOf = (t: Ticket) => [...Map.groupBy(t.runs, (x) => x.group).val
 export const lastRun = (t: Ticket) => t.runs.map((r) => r.startedAt).filter(Boolean).sort().at(-1) ?? "";
 
 // ---- list: filter, search, sort (the state is in the URL) ----
-export type Filters = { journey?: string; env?: string; q?: string; p?: Record<string, string> };
+export type Filters = { journey?: string; env?: string; cassette?: string; q?: string; p?: Record<string, string> };
 export function matching(tickets: Ticket[], f: Filters): Ticket[] {
-  const q = (f.q ?? "").toLowerCase(), wanted = Object.entries(f.p ?? {}), narrowed = !!(f.journey || f.env || wanted.length);
-  return tickets.map((t) => ({ ...t, runs: t.runs.filter((r) => (!f.journey || r.env.journeyName === f.journey) && (!f.env || r.env.host === f.env) && wanted.every(([label, value]) => paramOf(r, label) === value)) }))
-    .filter((t) => (t.runs.length || !narrowed) && (!q || [t.key, ...t.runs.flatMap((r) => [r.ticket?.title, r.env.journeyName, ...r.env.params.map((p) => p.value), r.env.host, r.runner])].join(" ").toLowerCase().includes(q)));
+  const q = (f.q ?? "").toLowerCase(), wanted = Object.entries(f.p ?? {}), narrowed = !!(f.journey || f.env || f.cassette || wanted.length);
+  return tickets.map((t) => ({ ...t, runs: t.runs.filter((r) => (!f.journey || r.env.journeyName === f.journey) && (!f.env || r.env.host === f.env) && (!f.cassette || r.env.cassette === f.cassette) && wanted.every(([label, value]) => paramOf(r, label) === value)) }))
+    .filter((t) => (t.runs.length || !narrowed) && (!q || [t.key, ...t.runs.flatMap((r) => [r.ticket?.title, r.env.journeyName, r.env.cassette, ...r.env.params.map((p) => p.value), r.env.host, r.runner])].join(" ").toLowerCase().includes(q)));
 }
 export type Sort = { sort: "ticket" | "last"; dir: "asc" | "desc" };
 export const DEFAULT_DIR = { ticket: "asc", last: "desc" } as const;
