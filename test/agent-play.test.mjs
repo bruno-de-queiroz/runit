@@ -43,7 +43,7 @@ test("a new play run is refused while another run holds the active marker; a res
 test("the first turn's prompt holds only the validated inputs, quoted as data, and the rules a headless run needs", async () => {
   let req;
   await runTask("play", { ...good, project: "Checkout", answers: [{ id: "team-admin", answer: "can edit" }] }, { config, adapter, mirror: mirrorWith(), active: idle, execute: async (r) => { req = r; return { status: "failed", message: "x" }; } });
-  assert.match(req.prompt, /Reading the ticket is up to you/); assert.match(req.prompt, /end the turn with status "needs_input"/); assert.match(req.prompt, /--dry-run/); assert.match(req.prompt, /Nobody can answer inside this run/); assert.match(req.prompt, /"run-criteria"/);
+  assert.match(req.prompt, /Reading the ticket is up to you/); assert.match(req.prompt, /end the turn with status "needs_input"/); assert.match(req.prompt, /--dry-run/); assert.match(req.prompt, /Nobody can answer inside this run/); assert.match(req.prompt, /"run-criteria"/); assert.match(req.prompt, /WAIT in this same turn/); assert.match(req.prompt, /never close the browser/);
   assert.match(req.prompt, new RegExp(`ticket "${KEY}"`)); assert.match(req.prompt, /teams \["Admin","Viewer"\]/); assert.match(req.prompt, /project "Checkout"/); assert.match(req.prompt, /team-admin: "can edit"/);
   assert.equal(req.budgetUsd, 5); assert.equal(req.model, "haiku"); assert.equal(req.timeoutMs, 3_600_000); assert.equal(req.tool, undefined);
 });
