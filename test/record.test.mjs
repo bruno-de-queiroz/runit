@@ -169,28 +169,6 @@ test("the End-to-end tests section is optional: absent it is not written or requ
   assert.equal((await run("record", "render", "shop", "--version", "1.0.2")).code, 1);
 });
 
-test("a cassette made when the command was called train stays valid and is re-rendered with the current marker", async () => {
-  const h = home();
-  assert.equal((await init()).code, 0);
-  const dir = join(h, "cassettes", "shop"), md = join(dir, "cassette.md");
-  writeFileSync(md, readFileSync(md, "utf8").replace("by `record render`", "by `train render`"));
-  assert.deepEqual(inspectCassette(dir, "shop").errors, []);
-  const r = await run("record", "render", "shop", "--version", "1.0.1"); assert.equal(r.code, 0, r.err);
-  assert.doesNotMatch(readFileSync(md, "utf8"), /train render/);
-});
-
-test("the old marker only counts on its own line, and does not hide other drift", async () => {
-  const h = home();
-  assert.equal((await init()).code, 0);
-  const dir = join(h, "cassettes", "shop"), md = join(dir, "cassette.md"), facts = join(dir, "facts.json");
-  const old = "Generated from facts.json by `train render`: change facts.json, not this file.";
-  writeFileSync(md, readFileSync(md, "utf8").replace("Generated from facts.json by `record render`: change facts.json, not this file.", old) + "\nan extra line\n");
-  assert.match(inspectCassette(dir, "shop").errors.join("\n"), /differs from facts\.json/);
-  writeFileSync(facts, JSON.stringify({ ...emptyFacts(), quirks: [`says ${old} inside a sentence`] }));
-  const r = await run("record", "render", "shop", "--version", "1.0.1"); assert.equal(r.code, 0, r.err);
-  assert.deepEqual(inspectCassette(dir, "shop").errors, []);
-});
-
 test("e2e: an empty list renders no section, anything but a list is refused, and emptying it drops the section", async () => {
   assert.deepEqual(factsErrors({ ...emptyFacts(), e2e: [] }), []);
   assert.doesNotMatch(renderCassetteMd({ client: "A", summary: "s" }, { ...emptyFacts(), e2e: [] }), /End-to-end tests/);

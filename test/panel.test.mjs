@@ -5,13 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
 import { request as httpRequest } from "node:http";
-import { runsOfFolder, teamClips, findShot, fillAcs, normalizeEnv } from "../lib/runs.mjs";
+import { runsOfFolder, teamClips, findShot, fillAcs, orderRuns, paramsOf } from "../lib/runs.mjs";
 import { loadLocal } from "../lib/listing.mjs";
 import { createPanel } from "../panel/server.ts";
 
 const run = readFileSync(new URL("../skills/play/references/run.example.json", import.meta.url), "utf8");
-// The same run as an older one wrote it: team, project, projectKey and locale in env, no params.
-const legacyBase = () => { const b = JSON.parse(run), p = Object.fromEntries(b.env.params.map((x) => [x.label, x.value])); delete b.env.params; delete b.env.journeyName; Object.assign(b.env, { team: p.Team, project: p.Project, projectKey: p.Project, locale: p.Locale }); return b; };
+const baseRun = () => JSON.parse(run);
+// One journey of a run: its name (the team here) and the cassette's Project, as the agent writes them.
+const asTeam = (r, team, project = "p") => { r.env.journeyName = team; r.env.params = [{ label: "Team", value: team }, { label: "Project", value: project }]; return r; };
 
 // A ticket store on disk, the way `~/.runit/tickets` looks: { KEY: { fileName: body } }. Real files, read by the real loader.
 function store(tickets) {
@@ -103,8 +104,8 @@ test("several runs of one team: newest first, and only the newest of that team i
 });
 
 test("a run holds each team + project combination once: run 0 is the newest of each, run 1 the next-newest", async () => {
-  const base = legacyBase();
-  const mk = (runId, team, startedAt) => JSON.stringify({ ...base, env: { ...base.env, team }, runId, startedAt, finishedAt: startedAt });
+  const base = baseRun();
+  const mk = (runId, team, startedAt) => JSON.stringify(asTeam({ ...base, env: { ...base.env }, runId, startedAt, finishedAt: startedAt }, team));
   const root = store({ "PJM-1": {
     "R1-a-run.json": mk("R1-a", "team-a", "2026-12-01T09:00:00Z"), "R1-b-run.json": mk("R1-b", "team-b", "2026-12-01T09:20:00Z"),
     "R2-a-run.json": mk("R2-a", "team-a", "2026-12-05T09:00:00Z"), "R0-c-run.json": mk("R0-c", "team-c", "2026-11-01T09:00:00Z"),
@@ -115,7 +116,7 @@ test("a run holds each team + project combination once: run 0 is the newest of e
 
 test("every run lists the ticket's whole criteria; the ones it has no verdict for are NOT_RUN and marked absent", () => {
   const ac = (id, status, text = `text ${id}`) => ({ id, text, status, reason: "r", sourceQuote: `q ${id}`, steps: 1, shots: [] });
-  const mk = (team, acs) => ({ env: normalizeEnv({ team, project: "p" }), acs, shots: {} });
+  const mk = (team, acs) => ({ env: asTeam({ env: {} }, team).env, acs, shots: {} });
   const runs = [mk("a", [ac("AC-5", "PASS", "new wording")]), mk("b", [ac("AC-10", "PASS"), ac("AC-2", "FAIL"), ac("AC-5", "PASS", "old wording")]), mk("c", [ac("AC-1", "PASS")])];
   fillAcs(runs);
   assert.deepEqual(runs[0].acs.map((a) => a.id), ["AC-1", "AC-2", "AC-5", "AC-10"]);
@@ -130,7 +131,7 @@ test("every run lists the ticket's whole criteria; the ones it has no verdict fo
 
 test("a later run that covers one criterion keeps the newest real verdict of earlier runs of the same team and project", () => {
   const ac = (id, status, shots = []) => ({ id, text: `t ${id}`, status, reason: `why ${id}`, sourceQuote: "", steps: 1, shots });
-  const mk = (startedAt, team, project, acs, shots = {}) => ({ startedAt, env: normalizeEnv({ team, project }), acs, shots });
+  const mk = (startedAt, team, project, acs, shots = {}) => ({ startedAt, env: asTeam({ env: {} }, team, project).env, acs, shots });
   const runs = [ // newest first, as orderRuns leaves them
     mk("T3", "admin", "north", [ac("AC-2", "PASS")]),
     mk("T2", "admin", "north", [ac("AC-3", "NOT_RUN"), ac("AC-4", "PASS"), ac("AC-6", "FAIL", ["x.png"])], { "x.png": "shot-1" }),
@@ -163,9 +164,9 @@ test("server: /api/active reports the marker, or null", async () => {
 });
 
 test("an AC of another journey is listed but marked not applicable, and is never counted or carried over", () => {
-  const base = legacyBase();
+  const base = baseRun();
   const mkRun = (runId, team, journey) => {
-    const r = structuredClone(base); r.runId = runId; r.env.team = team; r.env.journey = journey;
+    const r = structuredClone(base); r.runId = runId; asTeam(r, team); r.env.journey = journey;
     r.acs = [{ ...r.acs[0], id: "A1", status: journey === "A" ? "PASS" : "NOT_RUN" }, { ...r.acs[0], id: "B1", status: journey === "B" ? "FAIL" : "NOT_RUN" }];
     return r;
   };
@@ -180,9 +181,9 @@ test("an AC of another journey is listed but marked not applicable, and is never
 });
 
 test("a run that replaces another turns it into history, so its verdicts stop counting", () => {
-  const base = legacyBase();
+  const base = baseRun();
   const mk = (runId, team, at, status, replaces) => {
-    const r = structuredClone(base); r.runId = runId; r.startedAt = at; r.env.team = team; r.env.journey = "A"; if (replaces) r.env.replaces = replaces;
+    const r = structuredClone(base); r.runId = runId; r.startedAt = at; asTeam(r, team); r.env.journey = "A"; if (replaces) r.env.replaces = replaces;
     r.acs = [{ id: "A1", text: "t", status, reason: "r", steps: [] }]; return r;
   };
   const bodies = { f1: mk("R-old", "Draft team", "2026-12-16T10:00:00Z", "FAIL"), f2: mk("R-new", "Real team", "2026-12-17T10:00:00Z", "PASS", ["R-old"]), f3: mk("R-other", "Third team", "2026-12-17T11:00:00Z", "PASS") };
@@ -195,17 +196,17 @@ test("a run that replaces another turns it into history, so its verdicts stop co
 });
 
 test("runs are ordered by instant, so a replace holds across different UTC offsets", () => {
-  const base = legacyBase();
-  const mk = (runId, team, at, status, replaces) => { const r = structuredClone(base); r.runId = runId; r.startedAt = at; r.env.team = team; r.env.journey = "A"; if (replaces) r.env.replaces = replaces; r.acs = [{ id: "A1", text: "t", status, reason: "r", steps: [] }]; return r; };
+  const base = baseRun();
+  const mk = (runId, team, at, status, replaces) => { const r = structuredClone(base); r.runId = runId; r.startedAt = at; asTeam(r, team); r.env.journey = "A"; if (replaces) r.env.replaces = replaces; r.acs = [{ id: "A1", text: "t", status, reason: "r", steps: [] }]; return r; };
   const bodies = { f1: mk("R-old", "Draft", "2026-12-16T08:00:00+05:00", "FAIL"), f2: mk("R-new", "Real", "2026-12-16T05:00:00Z", "PASS", ["R-old"]) }; // the old run is really 03:00Z
   const files = Object.keys(bodies).map((id) => ({ id, name: `${bodies[id].runId}-run.json`, mimeType: "application/json" }));
   return runsOfFolder("K-1", { id: "f" }, files, async (f) => bodies[f.id]).then((runs) => assert.deepEqual(runs.filter((r) => r.current).map((r) => r.runId), ["R-new"]));
 });
 
 test("a criterion that one project did not run but another did is covered, not left behind; one nobody ran stays not run", () => {
-  const base = legacyBase();
+  const base = baseRun();
   const mk = (runId, project, at, a1, a2, a3) => {
-    const r = structuredClone(base); r.runId = runId; r.startedAt = at; r.env.team = "T"; r.env.project = project; r.env.projectKey = project; r.env.journey = "A";
+    const r = structuredClone(base); r.runId = runId; r.startedAt = at; asTeam(r, "T", project); r.env.journey = "A";
     r.acs = [["A1", a1], ["A2", a2], ["A3", a3]].map(([id, status]) => ({ id, text: id, status, reason: "r", steps: [] })); return r;
   };
   const bodies = { f1: mk("R-on", "on", "2026-12-17T10:00:00Z", "PASS", "NOT_RUN", "NOT_RUN"), f2: mk("R-off", "off", "2026-12-17T10:05:00Z", "NOT_RUN", "FAIL", "NOT_RUN") };
@@ -333,7 +334,7 @@ test("settings endpoint: anyone on this machine's page may read; changing needs 
     assert.equal((await fetch(`${base}/api/settings`, { method: "DELETE", headers: { origin: base } })).status, 404);
   } finally { srv.close(); }
 });
-const defaultsForTest = () => ({ allowedHosts: [], titlePrefix: "[DRAFT] ", defaultLocale: "en" });
+const defaultsForTest = () => ({ allowedHosts: [], titlePrefix: "[DRAFT] " });
 
 test("server: pages are paths (any address without an extension gets the app), files and the api stay exact", async () => {
   const srv = createPanel({ loadLocalRuns: async () => ({ runs: [], media: new Map() }), active: () => null }); srv.listen(0, "127.0.0.1"); await once(srv, "listening");
@@ -369,13 +370,16 @@ test("the cassette list is read only and holds no paths: name, origin, version, 
   srv.close();
 });
 
-test("an older run (team, project, projectKey, locale) reads as the same run with params and the team as the journey's name; a new one is untouched", () => {
-  const old = legacyBase().env;
-  const e = normalizeEnv(old);
-  assert.deepEqual(e.params, [{ label: "Team", value: "example-team" }, { label: "Project", value: "example-project" }, { label: "Locale", value: "en" }]);
-  assert.equal(e.journeyName, "example-team"); assert.equal(e.team, undefined); assert.equal(e.projectKey, undefined);
-  assert.equal(normalizeEnv({ ...old, journeyName: "Store manager" }).journeyName, "Store manager");
-  const v2 = JSON.parse(run).env;
-  assert.deepEqual(normalizeEnv(v2), v2);
-  assert.deepEqual(normalizeEnv(undefined), { params: [] });
+test("a run holds each journey + parameters combination once, whatever the order of its parameters", () => {
+  const mk = (at, params) => ({ runId: at, startedAt: at, env: { journeyName: "Store manager", params }, acs: [] });
+  const a = [{ label: "Team", value: "t" }, { label: "Project", value: "p" }];
+  const runs = orderRuns([mk("2026-12-01T00:00:00Z", a), mk("2026-12-02T00:00:00Z", [...a].reverse())]);
+  assert.deepEqual(runs.map((r) => r.current), [true, false]);
+  const bare = orderRuns([{ runId: "1", startedAt: "2026-12-01T00:00:00Z", slug: "1", env: { journey: "A", params: [] } }, { runId: "2", startedAt: "2026-12-02T00:00:00Z", slug: "2", env: { journey: "A", params: [] } }]);
+  assert.deepEqual(bare.map((r) => r.current), [true, false]); // no journey name: the journey letter stands in
+});
+
+test("a malformed params entry in a run is left out instead of breaking the list", () => {
+  assert.deepEqual(paramsOf({ params: [{ label: "A", value: "b" }, { label: "X", value: 3 }, null] }), [{ label: "A", value: "b" }]);
+  assert.deepEqual(paramsOf(undefined), []);
 });

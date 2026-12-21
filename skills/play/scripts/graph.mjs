@@ -12,7 +12,7 @@
 //   graph.mjs prune --env <url> [--days 90] [--dir <path>]
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { normalizeEnv } from "../../../lib/runs.mjs";
+import { paramsOf } from "../../../lib/runs.mjs";
 import { validateRun } from "./validate-run.mjs";
 import { expand, graphDir } from "../../../lib/home.mjs";
 import { isMain } from "../../../lib/is-main.mjs";
@@ -81,7 +81,7 @@ export function saveGraph(dir, graph) {
 // Merges one validated run into the graph. Each node and edge counts once per run.
 export function learn(graph, run, now = new Date()) {
   const today = day(now);
-  const params = normalizeEnv(run.env).params;
+  const params = paramsOf(run.env);
   const nodes = new Map(); // id -> node fields seen in this run
   const edges = new Map();
 

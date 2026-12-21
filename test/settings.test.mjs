@@ -14,7 +14,6 @@ test("settings: the agent defaults are there, a partial agent block keeps the re
   assert.deepEqual(defaults().agent, { model: "haiku", fetchBudgetUsd: 1, postBudgetUsd: 0.1, playBudgetUsd: 5 });
   assert.equal(normalize({ agent: { model: "sonnet" } }).agent.fetchBudgetUsd, 1);
   for (const agent of [{ model: "-x" }, { model: "a b" }, { fetchBudgetUsd: 0 }, { fetchBudgetUsd: 51 }, { postBudgetUsd: "1" }]) assert.throws(() => normalize({ agent }), /agent\./, JSON.stringify(agent));
-  assert.equal(normalize({ defaultLocale: "pt-BR" }).defaultLocale, undefined); // an older file may carry it: the cassette owns the locale now
   assert.throws(() => normalize({ titlePrefix: "x".repeat(41) }), /titlePrefix/);
 });
 

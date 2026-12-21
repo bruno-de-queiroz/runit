@@ -75,7 +75,7 @@ Updates: `/runit:doctor` looks for a newer release (one `git ls-remote` on the r
 
 ## Use it
 
-- `/runit:play <TICKET-KEY> --env <url>` runs the test: the agent reads the acceptance criteria from the ticket, confirms them with you, checks each in the browser on video, and opens the dashboard with the result. It can also be asked in plain words ("test SC-123 at <url>"). If an earlier run of the same ticket covered the same project and journey under another team, it asks whether the new run replaces it.
+- `/runit:play <TICKET-KEY> --env <url>` runs the test: the agent reads the acceptance criteria from the ticket, confirms them with you, checks each in the browser on video, and opens the dashboard with the result. It can also be asked in plain words ("test SC-123 at <url>"). If an earlier run of the same ticket covered the same journey with the same parameters, it asks whether the new run replaces it.
 - `/runit:eject <TICKET-KEY>` turns the ticket's runs into end-to-end tests in the repository you are in. It follows the repository's own e2e setup (framework, folder, login, locator style); if there is none it wires up Playwright Test. What it learns about the repository is kept in the client's cassette (section "End-to-end tests"), so the next run starts from it. Each passing criterion becomes a test asserting exactly what the run proved, failing ones become known failures, and criteria that were never verified get no test.
 - `/runit:dashboard` opens the local dashboard: tickets, runs, clips with their model and token usage, criteria, and the summary. The header button switches between the system, light and dark themes. Data lives in `~/.runit`.
 

@@ -16,7 +16,7 @@ import { crc32 } from "node:zlib";
 import { spawnSync } from "node:child_process";
 import { basename, dirname, resolve } from "node:path";
 import { ffmpegBinaries } from "../../../lib/platform.mjs";
-import { normalizeEnv } from "../../../lib/runs.mjs";
+import { paramsOf } from "../../../lib/runs.mjs";
 import { validateRun, warnRun } from "./validate-run.mjs";
 import { isMain } from "../../../lib/is-main.mjs";
 
@@ -60,7 +60,7 @@ export function buildMarkers(run) {
     version: 1,
     runId: run.runId,
     ticket: run.ticket,
-    env: normalizeEnv(run.env),
+    env: { ...run.env, params: paramsOf(run.env) },
     mode: run.mode,
     runner: run.runner,
     startedAt: run.startedAt,
@@ -82,7 +82,7 @@ export function clipDetails(run) {
 }
 
 export function runTags(run, doc = buildMarkers(run)) {
-  const e = normalizeEnv(run.env);
+  const e = { ...run.env, params: paramsOf(run.env) };
   const host = (() => { try { return new URL(e.url).host; } catch { return e.url ?? ""; } })();
   return {
     RUNIT_GENERATOR: "runit",

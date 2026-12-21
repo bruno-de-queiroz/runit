@@ -12,12 +12,10 @@ import { classify, DEFAULT_DIR, distinct, matching, paramOptions, sorted, type T
 import { runsQuery } from "../../lib/queries";
 
 // The list's whole state is the URL: /?tab=fail&journey=x&p={"Team":"y"}&q=abc&sort=ticket&dir=asc. Defaults are left out. `p` holds the filters on what a cassette asked for, by label.
-// Links from before the parameters (?team=, ?project=) still work: they are read as p.Team and p.Project.
 export const listSearch = z.object({
   tab: z.enum(["all", "fail", "unverified", "pass"]).optional(), journey: z.string().optional(), env: z.string().optional(), q: z.string().optional(), p: z.record(z.string(), z.string()).optional(),
-  team: z.string().optional(), project: z.string().optional(),
   sort: z.enum(["ticket", "last"]).optional(), dir: z.enum(["asc", "desc"]).optional(),
-}).transform(({ team, project, p, ...rest }) => { const all: Record<string, string> = { ...(team ? { Team: team } : {}), ...(project ? { Project: project } : {}), ...p }; return { ...rest, ...(Object.keys(all).length ? { p: all } : {}) }; });
+});
 type ListSearch = z.infer<typeof listSearch>;
 
 export function TicketList({ search, bulk }: { search: ListSearch; bulk: (picked: Ticket[], clear: () => void) => React.ReactNode }) {

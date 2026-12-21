@@ -1,6 +1,6 @@
 ---
 description: List cassettes, match one to an environment, validate them, or export one to share
-argument-hint: "list | match --env <url> | validate [<name>] [--for-share] | export <name> --to <folder> [--force]"
+argument-hint: "list | match --env <url> [--cassette <name>] | validate [<name>] [--for-share] | export <name> --to <folder> [--force]"
 ---
 Run `node "${CLAUDE_PLUGIN_ROOT}/lib/cli/main.mjs" cassette $ARGUMENTS` with the shell tool (quote any URL or folder) and report what it printed.
 

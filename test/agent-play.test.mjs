@@ -19,7 +19,7 @@ const run = (type, params, o) => runTask(type, params, { cassettes: () => [mc], 
 const example = JSON.parse(readFileSync(new URL("../skills/play/references/run.example.json", import.meta.url), "utf8"));
 const KEY = example.ticket.key;
 const SESSION = "934f5f44-5aa6-4822-965e-f96ce0bbe93f";
-const config = { allowedHosts: ["app.example.test"], defaultLocale: "en", ticketing: { tool: { kind: "mcp", name: "tix" } }, agent: { model: "haiku", playBudgetUsd: 5 } };
+const config = { allowedHosts: ["app.example.test"], ticketing: { tool: { kind: "mcp", name: "tix" } }, agent: { model: "haiku", playBudgetUsd: 5 } };
 const adapter = { name: "fake", binary: "fake", command: () => ({ args: [], stdin: "" }), parse: () => null };
 const good = { key: KEY, env: "https://app.example.test/p", journeys: ["Store manager", "Viewer"], dryRun: true };
 const idle = () => null;
@@ -33,6 +33,7 @@ test("a play request is refused before any agent starts when it is not a plain d
     [{ ...good, env: 'https://app.example.test/" --no-dry-run' }], [{ ...good, key: "../x" }], [{ ...good, journeys: [] }], [{ ...good, journeys: ["a\nb"] }],
     [{ ...good, journeys: ["1", "2", "3", "4", "5", "6", "7"] }], [{ ...good, params: { locale: "en; rm" } }], [{ ...good, session: "not-a-uuid" }], [{ ...good, since: "yesterday" }],
     [{ ...good, params: { project: "x\ny" } }], [{ ...good, params: { nothing: "x" } }], [{ ...good, params: { project: ["a", "b"] } }], [{ ...good, params: { identity: ["1", "2", "3", "4", "5", "6", "7"] } }], [{ ...good, cassette: "nope" }], [{ ...good, cassette: "../x" }],
+    [{ ...good, journeys: ["A", "a"] }], [{ ...good, journeys: ["x".repeat(33)] }], [{ ...good, journeys: ["  "] }], [{ ...good, params: { identity: ["1", "2", "3"] } }], [{ ...good, params: { constructor: "x" } }],
   ];
   for (const [params] of cases) assert.equal((await run("play", params, { config, adapter, mirror, active: idle, execute: never })).status, "failed", JSON.stringify(params));
 });

@@ -36,7 +36,6 @@ export function validateRun(run) {
   if (!MODES.includes(run?.mode)) fail("mode", `must be one of ${MODES.join(", ")}`);
   if (!filled(run?.ticket?.key)) fail("ticket.key", "required");
   if (!filled(run?.env?.url)) fail("env.url", "required");
-  for (const k of ["team", "project", "projectKey", "locale"]) if (run?.env && k in run.env) fail(`env.${k}`, "is gone: what a cassette asks for (team, project, locale...) goes in env.params as { label, value }");
   const params = run?.env?.params;
   if (!Array.isArray(params) || params.length > 8) fail("env.params", "must be an array of at most 8 { label, value } (an empty one when the cassette asks for nothing)");
   else params.forEach((x, i) => { if (!filled(x?.label) || !filled(x?.value) || x.label.length > 40 || x.value.length > 120 || /[\u0000-\u001f<>]/.test(x.label + x.value)) fail(`env.params[${i}]`, "needs a label (at most 40 characters) and a value (at most 120), plain text"); });

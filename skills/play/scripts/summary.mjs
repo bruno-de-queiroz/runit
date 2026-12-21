@@ -9,7 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { isMain } from "../../../lib/is-main.mjs";
 import { tilde } from "../../../lib/home.mjs";
 import { readPublish } from "../../../lib/publish.mjs";
-import { normalizeEnv } from "../../../lib/runs.mjs";
+import { paramsOf } from "../../../lib/runs.mjs";
 
 const EMOJI = { PASS: "✅", FAIL: "❌", BLOCKED: "🚫", UNVERIFIABLE: "❓", NOT_RUN: "⚪" };
 
@@ -26,9 +26,12 @@ const mins = (ms) => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math
 // runs: [{ run, dir, remoteUrl? }] in the order the teams were tested.
 export function buildDraft(runs, { footer } = {}) {
   const first = runs[0].run, key = first.ticket.key;
-  const envs = runs.map((x) => normalizeEnv(x.run.env));
-  const names = envs.map((e) => e.journeyName ?? e.journey ?? ""); // the column and the line of each journey
-  const teamLines = envs.map((e, i) => `${names[i]} (journey ${e.journey})`);
+  const envs = runs.map((x) => ({ ...x.run.env, params: paramsOf(x.run.env) }));
+  // What every run shares goes in the header; what differs between journeys (a team, say) is said next to that journey.
+  const same = (p) => envs.every((e) => e.params.some((q) => q.label === p.label && q.value === p.value));
+  const extra = envs.map((e) => e.params.filter((p) => !same(p)).map((p) => `${p.label}: ${p.value}`).join(", "));
+  const names = envs.map((e, i) => `${e.journeyName ?? e.journey ?? ""}${extra[i] ? ` (${extra[i]})` : ""}`); // the column and the line of each journey
+  const teamLines = envs.map((e, i) => `${names[i]}${e.journey ? ` (journey ${e.journey})` : ""}`);
   const when = new Date(first.startedAt).toISOString().slice(0, 16).replace("T", " ") + " UTC";
   const evidence = runs.map((x) => x.remoteUrl).find(Boolean) ?? `not uploaded, the files are in ${tilde(runs[0].dir)}`;
   const ticketAcs = first.acs.filter((a) => a.origin !== "proposed").sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
@@ -38,7 +41,7 @@ export function buildDraft(runs, { footer } = {}) {
     `- Date: ${when}`,
     `- Run ID: ${baseRunId(runs.map((x) => x.run.runId))}`,
     `- Environment: ${first.env.url ?? first.env.host ?? first.env.name ?? ""}`,
-    ...normalizeEnv(first.env).params.map((p) => `- ${p.label}: ${p.value}`),
+    ...envs[0].params.filter(same).map((p) => `- ${p.label}: ${p.value}`),
     `- Evidence: ${evidence}`,
     "- Journeys:", ...teamLines.map((t) => `    - ${t}`),
     "", "### Acceptance Criterias", "", ...ticketAcs.map((a) => `- ${a.id}: ${a.text}`),

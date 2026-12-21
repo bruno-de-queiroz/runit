@@ -13,6 +13,9 @@ export type PlayBase = { key: string; env: string; journeys: string[]; cassette?
 const AUTO = "__auto";
 const list = (v: string) => v.split(",").map((t) => t.trim()).filter(Boolean);
 
+// What the runner typed for a parameter (a name like "constructor" must not read the object's own methods).
+const given = (extra: Record<string, string>, name: string) => (Object.hasOwn(extra, name) ? extra[name] ?? "" : "").trim();
+
 // Before a play run starts: the three things every run has (the ticket, the environment, the journeys) and whatever the cassette that fits asks for.
 // The cassette is the one the runner picks here, else the one that fits the environment's host; a tie must be picked. The server checks every value again.
 export function PlayInputs({ ticketKey, settings, busy, cassette, onCassette, onStart }: { ticketKey?: string; settings: Settings | undefined; busy: boolean; cassette: string; onCassette: (name: string) => void; onStart: (base: PlayBase) => void }) {
@@ -20,7 +23,7 @@ export function PlayInputs({ ticketKey, settings, busy, cassette, onCassette, on
   const form = useForm({
     defaultValues: { key: ticketKey ?? "", env: "", journeys: "", extra: {} as Record<string, string> },
     onSubmit: ({ value }) => {
-      const params = Object.fromEntries(inputs.flatMap((d) => { const raw = (value.extra[d.name] ?? "").trim(); return raw ? [[d.name, d.list ? list(raw) : raw] as const] : []; }));
+      const params = Object.fromEntries(inputs.flatMap((d) => { const raw = given(value.extra, d.name); return raw ? [[d.name, d.list ? list(raw) : raw] as const] : []; }));
       onStart({ key: value.key.trim(), env: value.env.trim(), journeys: list(value.journeys), ...(cassette ? { cassette } : {}), ...(Object.keys(params).length ? { params } : {}) });
     },
   });
@@ -32,7 +35,7 @@ export function PlayInputs({ ticketKey, settings, busy, cassette, onCassette, on
   const settled = !cassette && match?.kind;
   const note = cassette ? (chosen ? `Chosen up front: ${chosen.name}` : "That cassette is not available") : settled === "one" ? `Matched by the environment: ${chosen?.name ?? ""}` : settled === "tie" ? `Several cassettes fit this environment (${match?.cassettes.map((c) => c.name).join(", ")}): choose one` : settled === "never" ? "This host must never be tested" : settled === "none" ? "No cassette fits this environment: the run goes on without one" : "Matched by the environment once it is filled in";
   const blocked = settled === "never" || settled === "tie" || (!!cassette && !chosen);
-  const missing = inputs.some((d) => d.required && !(values.extra[d.name] ?? "").trim());
+  const missing = inputs.some((d) => d.required && d.default === undefined && !given(values.extra, d.name));
   const text = (name: "key" | "env" | "journeys", label: string, hint: string, placeholder?: string) => (
     <form.Field name={name}>{(f) => <Field layout="row" name={name} label={label} hint={hint}><Input value={f.state.value} placeholder={placeholder} maxLength={300} spellCheck={false} disabled={name === "key" && !!ticketKey} onChange={(e) => f.handleChange(e.target.value)} /></Field>}</form.Field>
   );

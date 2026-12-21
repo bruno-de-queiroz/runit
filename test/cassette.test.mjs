@@ -212,3 +212,12 @@ test("a cassette chosen up front replaces the match by host, but never lifts a f
   assert.equal(matchCassette("https://app.a.example.com", all, "bad").kind, "invalid");
   assert.equal(matchCassette("https://prod.a.example.com", all, "a").kind, "never");
 });
+
+test("a cassette's parameters must be usable: unique labels, plain defaults, no names that clash with an object's own", () => {
+  const h = (inputs) => headerErrors({ cassette: "x", client: "X", summary: "s", version: "1.0.0", match: { hosts: ["a.example.com"] }, inputs }, "x");
+  assert.deepEqual(h({ project: { label: "Project", default: "São Paulo" } }), []);
+  assert.ok(h({ team: { label: "Team" }, role: { label: "team" } }).some((e) => /same label/.test(e)));
+  assert.ok(h({ a: { label: "<b>" } }).length);
+  assert.ok(h({ a: { default: "x/y" } }).length);
+  assert.ok(h({ constructor: {} }).length);
+});

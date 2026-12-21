@@ -57,9 +57,6 @@ export async function readTags(file: File): Promise<Record<string, string>> {
 
 const json = <T,>(x: string | undefined, d: T): T => { try { return x ? JSON.parse(x) as T : d; } catch { return d; } };
 
-// A clip stamped before the parameters existed carried team, project and locale as tags of their own.
-const legacyParams = (t: Record<string, string>) => [["Team", t.RUNIT_TEAM], ["Project", t.RUNIT_PROJECT], ["Locale", t.RUNIT_LOCALE]].filter(([, v]) => v).map(([label, value]) => ({ label: label ?? "", value: value ?? "" }));
-
 // The dropped clip as a one-run ticket. Only a clip stamped by runit is accepted. The clip is played from the file in the browser (an object URL).
 export function ticketFromTags(t: Record<string, string>, file: File): Ticket {
   if (t.RUNIT_GENERATOR !== "runit") throw new Error("This clip has no runit tags. Only clips recorded by runit (and stamped by tag-media) can be opened.");
@@ -72,7 +69,7 @@ export function ticketFromTags(t: Record<string, string>, file: File): Ticket {
   const run: Run = {
     id: "local", key, slug: "", runId: t.RUNIT_RUN_ID ?? "", group: "local", current: true,
     ticket: { key: t.RUNIT_TICKET, title: t.RUNIT_TICKET_TITLE, url: t.RUNIT_TICKET_URL },
-    env: { journeyName: t.RUNIT_JOURNEY ?? t.RUNIT_TEAM, params: json<{ label: string; value: string }[]>(t.RUNIT_PARAMS, legacyParams(t)), host: t.RUNIT_ENV ?? "" },
+    env: { journeyName: t.RUNIT_JOURNEY, params: json<{ label: string; value: string }[]>(t.RUNIT_PARAMS, []), host: t.RUNIT_ENV ?? "" },
     mode: t.RUNIT_MODE, runner: t.RUNIT_RUNNER, startedAt: t.RUNIT_STARTED, effort: json<Run["effort"]>(t.RUNIT_EFFORT, null), counts, markers, shots: {}, acs, questions,
     clips: [{ id: "local", url: URL.createObjectURL(file), name: file.name }],
   };

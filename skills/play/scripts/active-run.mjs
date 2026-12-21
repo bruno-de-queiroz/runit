@@ -85,9 +85,7 @@ if (isMain(import.meta.url)) {
   else if (cmd === "set") {
     let acs = null;
     if (opt("--acs-file")) { try { acs = JSON.parse(readFileSync(expand(opt("--acs-file")), "utf8")); } catch (e) { console.error(`--acs-file: ${e.message}`); process.exit(2); } }
-    const old = ["--team", "--project", "--locale"].find((f) => rest.includes(f));
-    if (old) { console.error(`${old} is gone: the journey is --journey <name>, and what the cassette asked for (team, project, locale...) is --param "Label=value", repeated`); process.exit(2); }
-    const params = rest.flatMap((x, i) => (x === "--param" && rest[i + 1] ? [rest[i + 1]] : [])).map((kv) => { const at = kv.indexOf("="); return { label: kv.slice(0, at), value: kv.slice(at + 1) }; });
+    const params = rest.flatMap((x, i) => (x === "--param" && rest[i + 1] ? [rest[i + 1]] : [])).map((kv) => { const at = kv.indexOf("="); if (at < 1 || at === kv.length - 1) { console.error(`--param needs Label=value, got "${kv}"`); process.exit(2); } return { label: kv.slice(0, at), value: kv.slice(at + 1) }; });
     const patch = { ...(rest.includes("--confirmed") ? { confirmedAt: new Date().toISOString() } : {}), key: opt("--key"), runId: opt("--run-id"), journey: opt("--journey"), phase: opt("--phase"), title: opt("--title"), env: opt("--env"), ...(params.length ? { params } : {}), ...(acs ? { acs } : {}) };
     const file = opt("--file") ?? activeFile(), gap = testingGap(patch, file);
     if (gap) { console.error(gap); process.exit(2); }

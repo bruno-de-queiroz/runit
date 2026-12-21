@@ -10,6 +10,8 @@ export function RunningPage() {
   const { data } = useQuery(runsQuery);
   const { data: task, isPending } = useQuery(agentQuery);
   if (isPending) return null;
-  if (task?.type === "play" && task.id !== read("runit.playDismissed")) return <PlayPage />;
+  // Only a run that is going on or waiting for the runner takes the page; a finished or failed one is history.
+  const live = task?.state === "running" || (task?.state === "finished" && (task.answer?.status === "needs_input" || task.answer?.status === "needs_login"));
+  if (task?.type === "play" && live && task.id !== read("runit.playDismissed")) return <PlayPage />;
   return <RunningPanel known={(key) => !!data?.keys.some((t) => t.key === key)} />;
 }
