@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { AgentAnswer } from "../../lib/types";
 import { Button } from "../atoms/Button";
 import { Input } from "../atoms/Input";
@@ -6,7 +6,7 @@ import { Select } from "../atoms/Select";
 import { Field } from "./Field";
 
 // The agent needs answers: a select when it offered options, a line of text when it did not. Every question must be answered.
-export function Questions({ questions, onAnswer }: { questions: NonNullable<AgentAnswer["questions"]>; onAnswer: (answers: { id: string; answer: string }[]) => void }) {
+export function Questions({ questions, onAnswer, children }: { questions: NonNullable<AgentAnswer["questions"]>; onAnswer: (answers: { id: string; answer: string }[]) => void; children?: ReactNode }) {
   const [given, setGiven] = useState<Record<string, string>>({});
   const ready = questions.every((q) => (given[q.id] ?? "").trim());
   return (
@@ -18,7 +18,7 @@ export function Questions({ questions, onAnswer }: { questions: NonNullable<Agen
             : <Input value={given[q.id] ?? ""} onChange={(e) => setGiven({ ...given, [q.id]: e.target.value })} maxLength={500} />}
         </Field>
       ))}
-      <div><Button variant="primary" disabled={!ready} onClick={() => onAnswer(questions.map((q) => ({ id: q.id, answer: (given[q.id] ?? "").trim() })))}>Answer and continue</Button></div>
+      <div className="flex flex-wrap items-center gap-2"><Button variant="primary" disabled={!ready} onClick={() => onAnswer(questions.map((q) => ({ id: q.id, answer: (given[q.id] ?? "").trim() })))}>Answer and continue</Button>{children}</div>
     </div>
   );
 }

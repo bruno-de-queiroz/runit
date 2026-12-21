@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { activeQuery } from "../../lib/queries";
 import { STEPS } from "../../lib/types";
-import { Logo } from "../atoms/Logo";
 import { Text } from "../atoms/Text";
 import { RunProgress } from "./RunProgress";
 
@@ -12,7 +11,6 @@ export function RunningPanel({ known }: { known: (key: string) => boolean }) {
   const at = a ? STEPS.findIndex((s) => s.id === a.phase) : -1;
   return (
     <div className="mx-auto grid max-w-3xl gap-5 py-6">
-      <Logo size={96} />
       <Text as="h2" tone="title">{a ? "In progress" : "Nothing is running"}</Text>
       <Text tone="muted">{a ? "An agent is testing this ticket in the browser right now. The results appear in the ticket when the run ends; this page updates by itself." : <>No run is active on this machine. Start one in a Claude Code session with <code className="font-mono">/runit:play &lt;KEY&gt;</code> and it shows up here.</>}</Text>
       <RunProgress at={at} a={a} known={known} />

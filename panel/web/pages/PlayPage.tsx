@@ -9,7 +9,7 @@ import { Badge } from "../components/atoms/Badge";
 import { Button } from "../components/atoms/Button";
 import { Logo } from "../components/atoms/Logo";
 import { Text } from "../components/atoms/Text";
-import { CriteriaChecklist } from "../components/molecules/CriteriaChecklist";
+import { CriteriaDecision } from "../components/molecules/CriteriaDecision";
 import { Notice } from "../components/molecules/Notice";
 import { Questions } from "../components/molecules/Questions";
 import { PlayInputs, type PlayBase } from "../components/organisms/PlayInputs";
@@ -27,6 +27,7 @@ export function PlayPage() {
   const { data: a } = useQuery(activeQuery);
   const { data: runs } = useQuery(runsQuery);
   const { data: t, isPending } = useQuery(agentQuery);
+  const [off, setOff] = useState<ReadonlySet<string>>(new Set()); // criteria the runner unticked at the checkpoint
   const start = useAgentStart();
   const stop = useAgentStop();
   // A finished run stays here until the runner says "again" (kept in this browser, so a refresh shows the result again).
@@ -39,6 +40,7 @@ export function PlayPage() {
   // This page is showing the task: the header leaves it to us, and what was shown (a result, a failure) is not reported again. A question is not an outcome: it stays pending.
   useEffect(() => { if (!mine) return; qc.setQueryData(agentWatchedQuery.queryKey, mine.id); return () => { qc.setQueryData(agentWatchedQuery.queryKey, null); }; }, [mine?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (mine && answer && (answer.status === "done" || answer.status === "failed")) markAgentSeen(qc, mine.id); }, [mine?.id, answer?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setOff(new Set()); }, [mine?.id]);
   if (isPending) return null;
 
   const key = routeKey ?? mine?.key;
@@ -61,47 +63,54 @@ export function PlayPage() {
   const known = (k: string) => !!runs?.keys.some((x) => x.key === k);
   const error = start.error?.message ?? stop.error?.message;
 
-  let panel: React.ReactNode;
-  if (!mine) panel = <PlayInputs key={key ?? "new"} ticketKey={routeKey} settings={settings} busy={start.isPending} onStart={begin} />;
-  else if (running) panel = <Notice tone="working" title="Working" detail={mine.events.at(-1) ?? ""} action={<Button variant="danger" disabled={stop.isPending} onClick={() => stop.mutate(mine.id)}>Stop</Button>}>
+  const waiting = answer?.status === "needs_input" || answer?.status === "needs_login";
+  const startOver = waiting ? <Button variant="text" disabled={start.isPending} onClick={over}>Start over</Button> : null;
+  const picking = !!(checkpoint && a?.acs?.length);
+  const toggle = (id: string, on: boolean) => setOff((o) => { const n = new Set(o); if (on) n.delete(id); else n.add(id); return n; });
+  const full = (head: string, tail?: string) => [head.trim().replace(/\.+$/, ""), tail?.trim()].filter(Boolean).join(". ");
+
+  let panel: React.ReactNode = null;
+  if (running && mine) panel = <Notice tone="working" title="Working" detail={mine.events.at(-1) ?? ""} action={<Button variant="danger" disabled={stop.isPending} onClick={() => stop.mutate(mine.id)}>Stop</Button>}>
     {mine.events.length > 1 && <ol className="m-0 grid max-h-48 list-none gap-1 overflow-auto p-0 text-mute">{mine.events.slice(0, -1).map((e, i) => <li key={i}>{e}</li>)}</ol>}
   </Notice>;
-  else if (!answer) panel = null;
-  else if (answer.status === "done") panel = (
+  else if (mine && answer?.status === "done") panel = (
     <div className="grid gap-3">
-      <Notice tone="ok" title="Dry run finished" detail={answer.message} />
+      <Notice tone="ok" title="Dry run finished" detail={answer.message} action={<Button onClick={() => again(mine.id)}>Run it again</Button>} />
       {answer.played?.runs.map((r) => (
         <div key={r.runId} className="flex flex-wrap items-center gap-3">
           <Link to="/$key/$run" params={{ key: answer.played?.key ?? "", run: r.runId }} className="font-mono">{r.runId}</Link>{r.team && <Text tone="muted">{r.team}</Text>}
           {(["PASS", "FAIL", "BLOCKED", "UNVERIFIABLE", "NOT_RUN"] as const).filter((s) => r.counts[s]).map((s) => <Badge key={s} status={s} count={r.counts[s]} />)}
         </div>
       ))}
-      <div><Button onClick={() => again(mine.id)}>Run it again</Button></div>
     </div>
   );
-  else if (answer.status === "needs_login") panel = (
-    <Notice tone="wait" title="Needs a login" detail={`${answer.message}. ${answer.login?.how ?? "Log in in the Chrome window that opened, then press Continue."}`.trim()}
-      action={<Button variant="primary" disabled={start.isPending} onClick={() => resume([{ id: "continue", answer: "continue" }])}>Continue</Button>} />
+  else if (mine && answer?.status === "needs_login") panel = (
+    <Notice tone="wait" title="Needs a login" detail={full(answer.login?.how ?? "Log in in the Chrome window that opened, then press Continue", answer.message)}
+      action={<><Button variant="primary" disabled={start.isPending} onClick={() => resume([{ id: "continue", answer: "continue" }])}>I have signed in, continue</Button>{startOver}</>} />
   );
-  else if (answer.status === "needs_input" && checkpoint && a?.acs?.length) panel = (
+  else if (mine && answer?.status === "needs_input" && picking && a?.acs) panel = (
     <Notice tone="wait" title="Run these criteria?" detail={answer.message}>
-      <CriteriaChecklist key={mine.id} acs={a.acs} busy={start.isPending}
-        onRun={(text) => resume([{ id: "run-criteria", answer: text }])} onChange={(what) => resume([{ id: "run-criteria", answer: `Change them: ${what}` }])} />
+      <CriteriaDecision key={mine.id} acs={a.acs} off={off} busy={start.isPending}
+        onRun={(text) => resume([{ id: "run-criteria", answer: text }])} onChange={(what) => resume([{ id: "run-criteria", answer: `Change them: ${what}` }])}>{startOver}</CriteriaDecision>
     </Notice>
   );
-  else if (answer.status === "needs_input") panel = <Notice tone="wait" title={checkpoint ? "Run these criteria?" : "Needs your input"} detail={answer.message}><Questions key={mine.id} questions={answer.questions ?? []} onAnswer={resume} /></Notice>;
-  else panel = (
-    <Notice tone="bad" title="It did not work" detail={answer.message} action={<Button onClick={() => again(mine.id)}>Start again</Button>} />
-  );
-  if (answer && (answer.status === "needs_input" || answer.status === "needs_login")) panel = <>{panel}<div><Button variant="text" disabled={start.isPending} onClick={over}>Start over</Button></div></>;
+  else if (mine && answer?.status === "needs_input") panel = <Notice tone="wait" title={checkpoint ? "Run these criteria?" : "Needs your input"} detail={answer.message}><Questions key={mine.id} questions={answer.questions ?? []} onAnswer={resume}>{startOver}</Questions></Notice>;
+  else if (mine && answer) panel = <Notice tone="bad" title="The run stopped" detail={answer.message} action={<Button onClick={() => again(mine.id)}>Start again</Button>} />;
 
-  return (
+  if (!mine) return (
     <div className="mx-auto grid max-w-3xl gap-5 py-6">
       <Logo size={96} />
       <Text as="h2" tone="title">Play{key ? ` ${key}` : ""}</Text>
-      <Text tone="muted">{mine ? "An agent tests this ticket in the browser, one step at a time. It stops and asks when it needs you. This page updates by itself and keeps its place if you refresh." : "Start a dry run of the play skill from here. The agent reads the ticket, lists the acceptance criteria for you to confirm, then tests each team's journey in a browser."}</Text>
+      <Text tone="muted">Start a dry run of the play skill from here. The agent reads the ticket, lists the acceptance criteria for you to confirm, then tests each team's journey in a browser.</Text>
       {error && <Notice tone="bad" title="Could not do that" detail={error} />}
-      <RunProgress at={at} a={a?.key === key || !key ? a : null} known={known} steps={DRY_STEPS} criteria={!(checkpoint && a?.acs?.length)}>{panel}</RunProgress>
+      <PlayInputs key={key ?? "new"} ticketKey={routeKey} settings={settings} busy={start.isPending} onStart={begin} />
+    </div>
+  );
+  return (
+    <div className="mx-auto grid max-w-3xl gap-5 py-6">
+      <Text as="h2" tone="title">Play{key ? ` ${key}` : ""}</Text>
+      {error && <Notice tone="bad" title="Could not do that" detail={error} />}
+      <RunProgress at={at} a={a?.key === key || !key ? a : null} known={known} steps={DRY_STEPS} pick={picking ? { off, onToggle: toggle, disabled: start.isPending } : undefined}>{panel}</RunProgress>
     </div>
   );
 }

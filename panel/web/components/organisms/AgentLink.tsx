@@ -5,6 +5,7 @@ import { AGENT_SEEN_KEY, agentChanged, agentQuery, agentSeenQuery, agentWatchedQ
 import { useToast } from "../../lib/toast";
 import { Pill } from "../atoms/Pill";
 import { Button } from "../atoms/Button";
+import { Icon } from "../atoms/Icon";
 import { Spinner } from "../atoms/Spinner";
 import { Modal } from "../molecules/Modal";
 import { Notice } from "../molecules/Notice";
@@ -42,7 +43,7 @@ export function AgentLink() {
   // A play run has its own page (its steps, its questions): the pill goes there instead of opening a small window.
   const playPage = t.type === "play" && t.key ? { to: "/$key/play" as const, params: { key: t.key } } : null;
   if (running && playPage) return <Pill short tone="accent" live {...playPage} title="A play run is in progress. Click to follow it."><Spinner /><span className="truncate">{doing}…</span></Pill>;
-  if (playPage && answer && (answer.status === "needs_input" || answer.status === "needs_login")) return <Pill short tone="mute" {...playPage} title="The play run is waiting for you. Click to answer."><span className="truncate">{doing}: {answer.status === "needs_login" ? "needs a login" : "needs your input"}</span></Pill>;
+  if (playPage && answer && (answer.status === "needs_input" || answer.status === "needs_login")) return <Pill short tone="warn" live {...playPage} title="The play run is waiting for you. Click to answer."><Icon name="alert" className="size-4 flex-none text-warn" /><span className="truncate">{doing}: {answer.status === "needs_login" ? "needs a login" : "needs your input"}</span></Pill>;
   if (running) return (
     <>
       <Pill short tone="accent" live title="The background agent is working. Click to see its progress." onClick={() => setOpen(true)}>

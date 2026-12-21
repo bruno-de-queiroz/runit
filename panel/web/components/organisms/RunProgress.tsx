@@ -1,27 +1,40 @@
-import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { minsSince, plural, when } from "../../lib/format";
+import { plural } from "../../lib/format";
 import { STEPS, type Active } from "../../lib/types";
-import { Badge } from "../atoms/Badge";
+import { Checkbox } from "../atoms/Checkbox";
+import { LABEL, StatusGlyph } from "../atoms/StatusGlyph";
 import { Text } from "../atoms/Text";
-import { Facts } from "../molecules/Facts";
+import { RunMeta } from "../molecules/RunMeta";
 import { Steps } from "../molecules/Steps";
 
-// The body both "In progress" and the Play page show for a run: the phases, what is being tested and the acceptance criteria with the verdict of each so far
-// (`criteria` false while a panel in `children` already lists them for review), then the agent's own panel (children) last: what is settled above, what the person has to do now at the bottom. `a` is the active-run marker, null before the run has written one.
-export function RunProgress({ at, a, known, steps = STEPS, criteria = true, children }: { at: number; a: Active | null | undefined; known: (key: string) => boolean; steps?: readonly { id: string; label: string; text: string }[]; criteria?: boolean; children?: ReactNode }) {
-  const ticket = a && (known(a.key) ? <Link to="/$key" params={{ key: a.key }}>{a.key}</Link> : a.key);
-  const groups = a?.acs ? [...new Set(a.acs.map((c) => c.team ?? ""))] : [];
+export type Pick = { off: ReadonlySet<string>; onToggle: (id: string, on: boolean) => void; disabled: boolean };
+
+// The body both "In progress" and the Play page show for a run, on one rail: who and where, the phases (with what each found), the acceptance criteria with the verdict of each so far
+// (or, with `pick`, a box on each to choose what runs), then the agent's own panel (children) last: what is settled above, what the person has to do now at the bottom. `a` is the active-run marker, null before the run has written one.
+export function RunProgress({ at, a, known, steps = STEPS, pick, children }: { at: number; a: Active | null | undefined; known: (key: string) => boolean; steps?: readonly { id: string; label: string; text: string }[]; pick?: Pick; children?: ReactNode }) {
+  const acs = a?.acs ?? [];
+  const groups = [...new Set(acs.map((c) => c.team ?? ""))];
+  const checked = acs.filter((c) => c.status && c.status !== "NOT_RUN").length;
+  const notes: Record<string, string> = {};
+  if (acs.length) notes.extract = `${plural(acs.length, "criterion", "criteria")} found`;
+  if (checked) notes.testing = `${checked} of ${acs.length} checked`;
   return (
     <>
-      <Steps steps={steps} at={at} />
-      {a && <>
-        <Facts items={[["Ticket", <>{ticket}{a.title && ` · ${a.title}`}</>], ["Team", a.team], ["Project", a.project], ["Environment", a.env], ["Locale", a.locale], ["Run", a.runId], ["Started", `${when(a.startedAt)} · ${minsSince(a.startedAt)} min ago`]]} />
-        {criteria && groups.length > 0 && <section className="grid gap-2"><Text as="h3" tone="heading">Acceptance criteria <Text as="span" tone="small">{plural(a.acs?.length ?? 0, "criterion", "criteria")}</Text></Text>
-          {groups.map((g) => <div key={g} className="grid gap-1.5">{g && <Text as="h4" tone="label">{g}</Text>}
-            <ul className="m-0 grid list-none gap-1.5 p-0">{a.acs?.filter((c) => (c.team ?? "") === g).map((c) => <li key={`${g}${c.id}`} className="flex items-start gap-2"><Badge status={c.status ?? "NOT_RUN"} label="" /><span className="font-mono text-mute">{c.id}</span><span>{c.text}{typeof c.confidence === "number" && <Text as="span" tone="small" title="How sure the agent is that this is an acceptance criterion"> · confidence {c.confidence}</Text>}</span></li>)}</ul></div>)}
-        </section>}
-      </>}
+      {a && <RunMeta a={a} known={known} />}
+      <Steps steps={steps} at={at} notes={notes} />
+      {groups.length > 0 && <section className="grid gap-2"><Text as="h3" tone="heading">Acceptance criteria ({acs.length})</Text>
+        {groups.map((g) => <div key={g} className="grid gap-1.5">{g && groups.length > 1 && <Text as="h4" tone="label" className="pl-8">{g}</Text>}
+          <ul className="m-0 grid list-none gap-1.5 p-0">{acs.filter((c) => (c.team ?? "") === g).map((c) => {
+            const status = c.status ?? "NOT_RUN";
+            return <li key={`${g}${c.id}`} className="grid grid-cols-[20px_4ch_minmax(0,1fr)] items-start gap-x-3">
+              <span className="mt-0.5 grid place-items-center">{pick
+                ? <Checkbox checked={!pick.off.has(c.id)} onChange={(v) => pick.onToggle(c.id, v)} label={`Run ${c.id}`} disabled={pick.disabled} />
+                : <><StatusGlyph status={status} hollow={status === "NOT_RUN"} /><span className="sr-only">{LABEL[status]}</span></>}</span>
+              <span className="font-mono text-mute">{c.id}</span>
+              <span title={typeof c.confidence === "number" ? `The agent is ${c.confidence} sure this is an acceptance criterion` : undefined}>{c.text}</span>
+            </li>;
+          })}</ul></div>)}
+      </section>}
       {children}
     </>
   );
