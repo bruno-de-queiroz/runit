@@ -162,7 +162,7 @@ test("ui: the settings page shows the values, saves only what changed, and says 
     assert.equal(onDisk().agent.model, "haiku", "a refused save writes nothing");
     await page.getByLabel("Import and restore").fill("2"); await page.getByLabel("Publish with").fill(""); await save.click();
     await page.getByText("Saved.").waitFor();
-    assert.deepEqual([onDisk().agent, onDisk().storage.tool], [{ model: "sonnet", fetchBudgetUsd: 2, postBudgetUsd: 0.1 }, undefined]);
+    assert.deepEqual([onDisk().agent, onDisk().storage.tool], [{ model: "sonnet", fetchBudgetUsd: 2, postBudgetUsd: 0.1, playBudgetUsd: 5 }, undefined]);
     assert.deepEqual(errs, []);
   } finally { await page.close(); own.close(); if (before === undefined) delete process.env.RUNIT_HOME; else process.env.RUNIT_HOME = before; }
 });

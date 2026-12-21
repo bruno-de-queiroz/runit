@@ -11,7 +11,7 @@ import claude from "../lib/agent/claude.mjs";
 const home = () => { const h = mkdtempSync(join(tmpdir(), "runit-set-")); process.env.RUNIT_HOME = h; return h; };
 
 test("settings: the agent defaults are there, a partial agent block keeps the rest, bad values are refused", () => {
-  assert.deepEqual(defaults().agent, { model: "haiku", fetchBudgetUsd: 1, postBudgetUsd: 0.1 });
+  assert.deepEqual(defaults().agent, { model: "haiku", fetchBudgetUsd: 1, postBudgetUsd: 0.1, playBudgetUsd: 5 });
   assert.equal(normalize({ agent: { model: "sonnet" } }).agent.fetchBudgetUsd, 1);
   for (const agent of [{ model: "-x" }, { model: "a b" }, { fetchBudgetUsd: 0 }, { fetchBudgetUsd: 51 }, { postBudgetUsd: "1" }]) assert.throws(() => normalize({ agent }), /agent\./, JSON.stringify(agent));
   assert.throws(() => normalize({ defaultLocale: "not a locale" }), /locale/);
@@ -20,7 +20,7 @@ test("settings: the agent defaults are there, a partial agent block keeps the re
 
 test("settings: a patch changes only what it names, with the same text forms as the setup flags", () => {
   const c = applySettings(defaults(), { storage: "https://s.example/f", storageTool: "cli:gws", model: "sonnet", fetchBudget: "2.5", postBudget: 0.2, locale: "pt-BR", titlePrefix: "[X] " });
-  assert.deepEqual([c.storage, c.agent, c.defaultLocale, c.titlePrefix], [{ kind: "remote", url: "https://s.example/f", tool: { kind: "cli", name: "gws" } }, { model: "sonnet", fetchBudgetUsd: 2.5, postBudgetUsd: 0.2 }, "pt-BR", "[X] "]);
+  assert.deepEqual([c.storage, c.agent, c.defaultLocale, c.titlePrefix], [{ kind: "remote", url: "https://s.example/f", tool: { kind: "cli", name: "gws" } }, { model: "sonnet", fetchBudgetUsd: 2.5, postBudgetUsd: 0.2, playBudgetUsd: 5 }, "pt-BR", "[X] "]);
   assert.equal(applySettings(c, { storageTool: "" }).storage.tool, undefined, "an empty tool clears it");
   assert.equal(applySettings(c, { storage: "local" }).storage.tool, undefined, "local storage has no tool");
   assert.equal(applySettings(c, { model: "" }).agent.model, "haiku", "an empty model goes back to the default");

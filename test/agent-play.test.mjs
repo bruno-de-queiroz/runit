@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { EventEmitter } from "node:events";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PassThrough } from "node:stream";
+import { test } from "node:test";
+import claude from "../lib/agent/claude.mjs";
+import { executeWithAgent } from "../lib/agent/index.mjs";
+import { validateOutput } from "../lib/agent/output.mjs";
+import { createAgentRunner } from "../lib/agent/runner.mjs";
+import { runTask } from "../lib/agent/tasks.mjs";
+
+const example = JSON.parse(readFileSync(new URL("../skills/play/references/run.example.json", import.meta.url), "utf8"));
+const KEY = example.ticket.key;
+const SESSION = "934f5f44-5aa6-4822-965e-f96ce0bbe93f";
+const config = { allowedHosts: ["app.example.test"], defaultLocale: "en", ticketing: { tool: { kind: "mcp", name: "tix" } }, agent: { model: "haiku", playBudgetUsd: 5 } };
+const adapter = { name: "fake", binary: "fake", command: () => ({ args: [], stdin: "" }), parse: () => null };
+const good = { key: KEY, env: "https://app.example.test/p", teams: ["Admin", "Viewer"], dryRun: true };
+const idle = () => null;
+const never = () => { throw new Error("the agent must not be started"); };
+const mirrorWith = (run) => { const m = mkdtempSync(join(tmpdir(), "runit-play-")); if (run) { mkdirSync(join(m, KEY), { recursive: true }); writeFileSync(join(m, KEY, `${run.runId}-run.json`), JSON.stringify(run)); } return m; };
+
+test("a play request is refused before any agent starts when it is not a plain dry run on an allowed host", async () => {
+  const mirror = mirrorWith();
+  const cases = [
+    [{ ...good, dryRun: false }], [{ ...good, dryRun: undefined }], [{ ...good, env: "https://other.test/" }], [{ ...good, env: "ftp://app.example.test/" }],
+    [{ ...good, env: 'https://app.example.test/" --no-dry-run' }], [{ ...good, key: "../x" }], [{ ...good, teams: [] }], [{ ...good, teams: ["a\nb"] }],
+    [{ ...good, teams: ["1", "2", "3", "4", "5", "6", "7"] }], [{ ...good, locale: "en; rm" }], [{ ...good, session: "not-a-uuid" }], [{ ...good, since: "yesterday" }],
+    [{ ...good, project: "x\ny" }],
+  ];
+  for (const [params] of cases) assert.equal((await runTask("play", params, { config, adapter, mirror, active: idle, execute: never })).status, "failed", JSON.stringify(params));
+  assert.match((await runTask("play", good, { config: { ...config, ticketing: undefined }, adapter, mirror, active: idle, execute: never })).message, /setup|ticketing/);
+});
+
+test("a new play run is refused while another run holds the active marker; a resumed turn is not", async () => {
+  const mirror = mirrorWith();
+  assert.match((await runTask("play", good, { config, adapter, mirror, active: () => ({ key: "ABC-2", phase: "testing" }), execute: never })).message, /already in progress/);
+  let req;
+  await runTask("play", { ...good, session: SESSION }, { config, adapter, mirror, active: () => ({ key: KEY, phase: "extract" }), execute: async (r) => { req = r; return { status: "needs_input", message: "q", questions: [{ id: "a", text: "t" }] }; } });
+  assert.equal(req.play.session, SESSION); assert.doesNotMatch(req.prompt, /You were started/);
+});
+
+test("the first turn's prompt holds only the validated inputs, quoted as data, and the rules a headless run needs", async () => {
+  let req;
+  await runTask("play", { ...good, project: "Checkout", answers: [{ id: "team-admin", answer: "can edit" }] }, { config, adapter, mirror: mirrorWith(), active: idle, execute: async (r) => { req = r; return { status: "failed", message: "x" }; } });
+  assert.match(req.prompt, /--dry-run/); assert.match(req.prompt, /Nobody can answer inside this run/); assert.match(req.prompt, /"run-criteria"/);
+  assert.match(req.prompt, new RegExp(`ticket "${KEY}"`)); assert.match(req.prompt, /teams \["Admin","Viewer"\]/); assert.match(req.prompt, /project "Checkout"/); assert.match(req.prompt, /team-admin: "can edit"/);
+  assert.equal(req.budgetUsd, 5); assert.equal(req.model, "haiku"); assert.equal(req.timeoutMs, 3_600_000); assert.deepEqual(req.tool, { kind: "mcp", name: "tix" });
+});
+
+test("claude adapter, play: the plugin loads, the session is kept, a follow-up resumes it, hooks stay off, only runit scripts, the browser and the ticket tool run unasked", () => {
+  const first = claude.command({ prompt: "p", schema: {}, tool: { kind: "mcp", name: "tix" }, budgetUsd: 5, model: "haiku", play: { root: "/Users/me/runit" } });
+  const a = first.args.join(" ");
+  assert.match(a, /--plugin-dir \/Users\/me\/runit/); assert.doesNotMatch(a, /--no-session-persistence|--disable-slash-commands|--resume/);
+  assert.match(a, /disableAllHooks/); assert.match(a, /--setting-sources user/); assert.match(a, /--permission-mode acceptEdits/);
+  assert.match(a, /Bash\(node \/Users\/me\/runit\/\*\)/); assert.match(a, /mcp__plugin_runit_playwright__\*/); assert.match(a, /mcp__tix__\*/);
+  assert.doesNotMatch(a, /Bash\(\*\)|mcp__\*/); assert.equal(first.stdin, "p");
+  const again = claude.command({ prompt: "p", schema: {}, tool: { kind: "cli", name: "tixcli" }, budgetUsd: 5, model: "haiku", play: { root: "/Users/me/runit", session: SESSION } }).args.join(" ");
+  assert.match(again, new RegExp(`--resume ${SESSION}`)); assert.match(again, /Bash\(tixcli \*\)/);
+  const bad = (play, tool = null) => assert.throws(() => claude.command({ prompt: "p", schema: {}, tool, budgetUsd: 1, model: "haiku", play }));
+  bad({ root: '/x"; echo' }); bad({ root: "/x", session: "--dangerously-skip-permissions" }); bad({ root: "/x" }, { kind: "cli", name: "a b" });
+});
+
+test("the session id comes from the agent's start event and goes back on every answer, whatever the model said", async () => {
+  const lines = [{ ev: { type: "init", session: SESSION, needsLogin: [] } }, { ev: { type: "result", output: { status: "needs_input", message: "ask", step: "extract", questions: [{ id: "run-criteria", text: "Run?", options: ["Run these criteria"] }] } } }];
+  const spawn = () => { const c = new EventEmitter(); c.stdout = new PassThrough(); c.stderr = new PassThrough(); c.stdin = new PassThrough(); c.kill = () => {}; setTimeout(() => { for (const l of lines) c.stdout.write(JSON.stringify(l) + "\n"); c.stdout.end(); setTimeout(() => c.emit("close", 0), 5); }, 0); return c; };
+  const ad = { name: "fake", binary: "fake", command: () => ({ args: [], stdin: "" }), parse: (l) => JSON.parse(l).ev };
+  const a = await executeWithAgent({ prompt: "x" }, { adapter: ad, spawn });
+  assert.equal(a.status, "needs_input"); assert.equal(a.session, SESSION); assert.equal(a.step, "extract");
+  assert.throws(() => validateOutput({ status: "needs_input", message: "m", step: "publishing", questions: [{ id: "a", text: "t" }] }), /step must be one of/);
+  assert.equal(validateOutput({ status: "done", message: "m", session: "x" }).session, undefined);
+});
+
+test("a finished play run is believed only through the run files it saved since it began, validated by runit", async () => {
+  const since = new Date(Date.now() - 60_000).toISOString();
+  const done = { status: "done", message: "found 2 failures", session: SESSION };
+  const ok = await runTask("play", { ...good, since }, { config, adapter, mirror: mirrorWith(example), active: idle, execute: async () => done });
+  assert.equal(ok.status, "done"); assert.equal(ok.session, SESSION); assert.equal(ok.played.key, KEY); assert.equal(ok.played.runs[0].runId, example.runId);
+  assert.ok(Object.keys(ok.played.runs[0].counts).length > 0); assert.deepEqual(ok.played.runs[0].errors, []);
+  // the agent says done and saved nothing
+  assert.match((await runTask("play", { ...good, since }, { config, adapter, mirror: mirrorWith(), active: idle, execute: async () => done })).message, /saved no run file/);
+  // a file from before the run began is not this run's
+  const old = mirrorWith(example); const f = join(old, KEY, `${example.runId}-run.json`); utimesSync(f, new Date(Date.now() - 3 * 3600_000), new Date(Date.now() - 3 * 3600_000));
+  assert.equal((await runTask("play", { ...good, since }, { config, adapter, mirror: old, active: idle, execute: async () => done })).status, "failed");
+  // a run file runit's own checks refuse
+  const broken = mirrorWith({ ...example, mode: "nonsense" });
+  const r = await runTask("play", { ...good, since }, { config, adapter, mirror: broken, active: idle, execute: async () => done });
+  assert.equal(r.status, "failed"); assert.match(r.message, /did not pass runit's checks/);
+  // questions, logins and failures pass through untouched, session included
+  const q = { status: "needs_input", message: "m", step: "setup", session: SESSION, questions: [{ id: "a", text: "t" }] };
+  assert.deepEqual(await runTask("play", good, { config, adapter, mirror: mirrorWith(), active: idle, execute: async () => q }), q);
+});
+
+test("the task view carries the ticket key only when it is a plain key", async () => {
+  const runner = (params) => { const r = createAgentRunner({ getConfig: () => config, getAdapter: () => adapter, run: () => new Promise(() => {}) }); return r.start("play", params).view; };
+  assert.equal(runner(good).key, KEY);
+  assert.equal(runner({ ...good, key: "<img onerror=x>" }).key, undefined);
+});

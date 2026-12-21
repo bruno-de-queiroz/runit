@@ -12,11 +12,14 @@ export const AgentAnswer = z.object({
   login: z.object({ how: z.string().optional() }).partial().optional(),
   choose: z.object({ runs: z.array(z.string()), info: z.record(z.string(), z.object({ startedAt: z.string().nullable(), status: Status })).optional() }).optional(),
   questions: z.array(z.object({ id: z.string(), text: z.string(), options: z.array(z.string()).optional() })).optional(),
+  step: z.enum(["setup", "extract", "testing"]).optional(),
+  session: z.string().optional(),
+  played: z.object({ key: z.string(), runs: z.array(z.object({ runId: z.string(), team: z.string().optional(), errors: z.array(z.string()), counts: z.record(z.string(), z.number()) })) }).optional(),
 });
 export type AgentAnswer = z.infer<typeof AgentAnswer>;
 
 export const AgentTask = z.object({
-  id: z.string(), type: z.string(), state: z.enum(["running", "finished"]), events: z.array(z.string()), answer: AgentAnswer.nullable(),
+  id: z.string(), type: z.string(), key: z.string().optional(), state: z.enum(["running", "finished"]), events: z.array(z.string()), answer: AgentAnswer.nullable(),
 });
 export type AgentTask = z.infer<typeof AgentTask>;
 
