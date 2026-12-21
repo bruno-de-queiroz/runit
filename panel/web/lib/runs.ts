@@ -14,7 +14,7 @@ const Remote = z.object({ url: z.string().optional(), id: z.string().optional(),
 export const Run = z.object({
   id: z.string(), key: z.string(), slug: z.string(), runId: z.string(), group: z.string(), current: z.boolean(),
   ticket: z.object({ key: z.string().optional(), title: z.string().optional(), url: z.string().optional(), provider: z.string().optional() }).partial().optional(),
-  env: z.object({ host: z.string(), team: z.string().optional(), project: z.string().optional(), projectKey: z.string().optional(), name: z.string().optional(), url: z.string().optional(), locale: z.string().optional(), journey: z.string().optional(), journeyName: z.string().optional() }),
+  env: z.object({ host: z.string(), name: z.string().optional(), url: z.string().optional(), journey: z.string().optional(), journeyName: z.string().optional(), params: z.array(z.object({ label: z.string(), value: z.string() })) }),
   mode: z.string().optional(), runner: z.string().optional(), startedAt: z.string().optional(), finishedAt: z.string().nullable().optional(),
   counts: z.record(z.string(), z.number()).transform((c) => c as Partial<Record<Status, number>>),
   effort: Usage.nullable().optional().catch(null),
@@ -43,7 +43,10 @@ export const TABS: [Tab, string][] = [["all", "All"], ["fail", "Failing"], ["unv
 export const classify = (t: Ticket): Exclude<Tab, "all"> | "none" => { if (!t.runs.length) return "none"; const c = sum(current(t)); return c.FAIL ? "fail" : c.BLOCKED || c.UNVERIFIABLE || !c.PASS ? "unverified" : "pass"; };
 
 // ---- where things are ----
-export const projectOf = (r: Run) => r.env.projectKey || r.env.project || "";
+// What the cassette asked for (team, project, locale...) as { label, value }: the run knows no names of its own for them.
+export const paramOf = (r: Run, label: string) => r.env.params.find((p) => p.label === label)?.value ?? "";
+export const paramsLine = (r: Run) => r.env.params.map((p) => p.value).join(" · ");
+export const journeyName = (r: Run) => r.env.journeyName || r.slug;
 export const held = (r: Run) => !!(r.publish?.remote?.url || r.publish?.remote?.id);
 export const remoteOf = (t: Ticket) => { const m = t.runs.map((r) => r.publish?.remote).find((x) => x?.url); return m ? { url: m.url, provider: m.provider } : null; };
 export const localFiles = (r: Run) => [...r.clips.map((c) => c.name), ...Object.entries(r.shots).filter(([, id]) => !id.startsWith("r:")).map(([n]) => n)];
@@ -53,11 +56,11 @@ export const runsOf = (t: Ticket) => [...Map.groupBy(t.runs, (x) => x.group).val
 export const lastRun = (t: Ticket) => t.runs.map((r) => r.startedAt).filter(Boolean).sort().at(-1) ?? "";
 
 // ---- list: filter, search, sort (the state is in the URL) ----
-export type Filters = { team?: string; project?: string; env?: string; q?: string };
+export type Filters = { journey?: string; env?: string; q?: string; p?: Record<string, string> };
 export function matching(tickets: Ticket[], f: Filters): Ticket[] {
-  const q = (f.q ?? "").toLowerCase(), narrowed = !!(f.team || f.project || f.env);
-  return tickets.map((t) => ({ ...t, runs: t.runs.filter((r) => (!f.team || r.env.team === f.team) && (!f.project || projectOf(r) === f.project) && (!f.env || r.env.host === f.env)) }))
-    .filter((t) => (t.runs.length || !narrowed) && (!q || [t.key, ...t.runs.flatMap((r) => [r.ticket?.title, r.env.team, r.env.project, r.env.host, r.runner])].join(" ").toLowerCase().includes(q)));
+  const q = (f.q ?? "").toLowerCase(), wanted = Object.entries(f.p ?? {}), narrowed = !!(f.journey || f.env || wanted.length);
+  return tickets.map((t) => ({ ...t, runs: t.runs.filter((r) => (!f.journey || r.env.journeyName === f.journey) && (!f.env || r.env.host === f.env) && wanted.every(([label, value]) => paramOf(r, label) === value)) }))
+    .filter((t) => (t.runs.length || !narrowed) && (!q || [t.key, ...t.runs.flatMap((r) => [r.ticket?.title, r.env.journeyName, ...r.env.params.map((p) => p.value), r.env.host, r.runner])].join(" ").toLowerCase().includes(q)));
 }
 export type Sort = { sort: "ticket" | "last"; dir: "asc" | "desc" };
 export const DEFAULT_DIR = { ticket: "asc", last: "desc" } as const;
@@ -70,6 +73,12 @@ export function sorted(ts: Ticket[], { sort, dir }: Sort): Ticket[] {
     return sign * x.localeCompare(y) || a.key.localeCompare(b.key, undefined, { numeric: true });
   });
 }
+// The parameters worth a filter: the labels the runs carry, most used first, at most `max`, each with its values.
+export const paramOptions = (tickets: Ticket[], max = 3) => {
+  const runs = tickets.flatMap((t) => t.runs), labels = new Map<string, number>();
+  for (const r of runs) for (const p of r.env.params) labels.set(p.label, (labels.get(p.label) ?? 0) + 1);
+  return [...labels].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, max).map(([label]) => ({ label, values: distinct(tickets, (r) => paramOf(r, label)) }));
+};
 export const distinct = (tickets: Ticket[], pick: (r: Run) => string | undefined) => [...new Set(tickets.flatMap((t) => t.runs.map(pick)).filter((v): v is string => !!v))].sort();
 
 // ---- the detail page ----

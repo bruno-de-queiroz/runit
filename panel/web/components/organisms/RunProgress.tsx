@@ -13,7 +13,7 @@ export type Pick = { off: ReadonlySet<string>; onToggle: (id: string, on: boolea
 // (or, with `pick`, a box on each to choose what runs), then the agent's own panel (children) last: what is settled above, what the person has to do now at the bottom. `a` is the active-run marker, null before the run has written one.
 export function RunProgress({ at, a, known, steps = STEPS, pick, children }: { at: number; a: Active | null | undefined; known: (key: string) => boolean; steps?: readonly { id: string; label: string; text: string }[]; pick?: Pick; children?: ReactNode }) {
   const acs = a?.acs ?? [];
-  const groups = [...new Set(acs.map((c) => c.team ?? ""))];
+  const groups = [...new Set(acs.map((c) => c.journey ?? ""))];
   const checked = acs.filter((c) => c.status && c.status !== "NOT_RUN").length;
   const notes: Record<string, string> = {};
   if (acs.length) notes.extract = `${plural(acs.length, "criterion", "criteria")} found`;
@@ -24,7 +24,7 @@ export function RunProgress({ at, a, known, steps = STEPS, pick, children }: { a
       <Steps steps={steps} at={at} notes={notes} />
       {groups.length > 0 && <section className="grid gap-2"><Text as="h3" tone="heading">Acceptance criteria ({acs.length})</Text>
         {groups.map((g) => <div key={g} className="grid gap-1.5">{g && groups.length > 1 && <Text as="h4" tone="label" className="pl-8">{g}</Text>}
-          <ul className="m-0 grid list-none gap-1.5 p-0">{acs.filter((c) => (c.team ?? "") === g).map((c) => {
+          <ul className="m-0 grid list-none gap-1.5 p-0">{acs.filter((c) => (c.journey ?? "") === g).map((c) => {
             const status = c.status ?? "NOT_RUN";
             return <li key={`${g}${c.id}`} className="grid grid-cols-[20px_4ch_minmax(0,1fr)] items-start gap-x-3">
               <span className="mt-0.5 grid place-items-center">{pick

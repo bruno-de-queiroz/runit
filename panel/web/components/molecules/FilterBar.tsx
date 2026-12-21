@@ -5,14 +5,14 @@ import { TABS, type Filters, type Tab } from "../../lib/runs";
 import { cx } from "../../lib/cx";
 
 const ALL = "__all";
-export type FilterOptions = { team: string[]; project: string[]; env: string[] };
+export type FilterOptions = { journey: string[]; env: string[]; params: { label: string; values: string[] }[] };
 
 // Tabs by verdict, then the filters; every choice is written to the URL by the page.
-export function FilterBar({ tab, onTab, counts, filters, options, onFilter, onClear, selection }: {
-  tab: Tab; onTab: (t: Tab) => void; counts: Record<Tab, number>; filters: Filters; options: FilterOptions; onFilter: (k: "team" | "project" | "env", v: string | undefined) => void; onClear?: () => void; selection?: ReactNode;
+export function FilterBar({ tab, onTab, counts, filters, options, onFilter, onParam, onClear, selection }: {
+  tab: Tab; onTab: (t: Tab) => void; counts: Record<Tab, number>; filters: Filters; options: FilterOptions; onFilter: (k: "journey" | "env", v: string | undefined) => void; onParam: (label: string, v: string | undefined) => void; onClear?: () => void; selection?: ReactNode;
 }) {
-  const pick = (k: "team" | "project" | "env", label: string) => (
-    <div className="w-48"><Select label={label} value={filters[k] ?? ALL} onChange={(v) => onFilter(k, v === ALL ? undefined : v)} options={[{ value: ALL, label: `${label}: all` }, ...options[k].map((v) => ({ value: v, label: v }))]} /></div>
+  const choose = (label: string, value: string | undefined, values: string[], on: (v: string | undefined) => void) => (
+    <div key={label} className="w-48"><Select label={label} value={value ?? ALL} onChange={(v) => on(v === ALL ? undefined : v)} options={[{ value: ALL, label: `${label}: all` }, ...values.map((v) => ({ value: v, label: v }))]} /></div>
   );
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -20,7 +20,7 @@ export function FilterBar({ tab, onTab, counts, filters, options, onFilter, onCl
         {TABS.map(([id, label]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => onTab(id)} className={cx("inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-transparent px-3", tab === id ? "bg-ink text-surface" : "bg-chip text-ink hover:border-line hover:bg-hover")}>{label}<span className="tabular-nums opacity-70">{counts[id]}</span></button>)}
       </div>
       {selection && <div className="flex items-center gap-3 border-l border-line pl-3">{selection}</div>}
-      <div className="ml-auto flex flex-wrap items-center gap-2">{pick("team", "Team")}{pick("project", "Project")}{pick("env", "Environment")}{onClear && <Button variant="text" onClick={onClear}>Clear</Button>}</div>
+      <div className="ml-auto flex flex-wrap items-center gap-2">{choose("Journey", filters.journey, options.journey, (v) => onFilter("journey", v))}{options.params.map((o) => choose(o.label, filters.p?.[o.label], o.values, (v) => onParam(o.label, v)))}{choose("Environment", filters.env, options.env, (v) => onFilter("env", v))}{onClear && <Button variant="text" onClick={onClear}>Clear</Button>}</div>
     </div>
   );
 }

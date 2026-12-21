@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { when } from "../../lib/format";
-import { current, lastRun, projectOf, remoteOf, runsOf, sum, worst, type Sort, type Ticket } from "../../lib/runs";
+import { current, journeyName, lastRun, remoteOf, runsOf, sum, worst, type Sort, type Ticket } from "../../lib/runs";
 import { plural } from "../../lib/format";
 import { Checkbox } from "../atoms/Checkbox";
 import { StatusGlyph } from "../atoms/StatusGlyph";
@@ -26,7 +26,7 @@ export function TicketTable({ tickets, sort, onSort, picked, onPick }: { tickets
       <table className="w-full border-collapse">
         <thead className="border-b border-line"><tr>
           <th scope="col" className="w-10 pl-3"><Checkbox label="Select all listed tickets" checked={all ? true : some ? "indeterminate" : false} onChange={(on) => onPick(tickets.map((t) => t.key), on)} /></th>
-          {th("ticket", "Ticket")}<th scope="col" className={TH}>Results</th><th scope="col" className={`${TH} hidden lg:table-cell`}>Runs</th><th scope="col" className={`${TH} hidden lg:table-cell`}>Project</th>
+          {th("ticket", "Ticket")}<th scope="col" className={TH}>Results</th><th scope="col" className={`${TH} hidden lg:table-cell`}>Runs</th><th scope="col" className={`${TH} hidden lg:table-cell`}>Journeys</th>
           <th scope="col" className={`${TH} hidden xl:table-cell`}>Environment</th>{th("last", "Last run", true)}<th scope="col" className={`${TH} hidden xl:table-cell`}>Published</th><th scope="col" className={TH}>Providers</th>
         </tr></thead>
         <tbody className="divide-y divide-line">
@@ -44,7 +44,7 @@ export function TicketTable({ tickets, sort, onSort, picked, onPick }: { tickets
                 </td>
                 <td className={TD}><Results counts={sum(current(t))} /></td>
                 <td className={`${TD} hidden whitespace-nowrap tabular-nums lg:table-cell`}>{t.runs.length ? plural(runs.length, "run") : ""}</td>
-                <td className={`${TD} hidden lg:table-cell`}><Stack values={t.runs.map(projectOf)} /></td>
+                <td className={`${TD} hidden lg:table-cell`}><Stack values={t.runs.map(journeyName)} /></td>
                 <td className={`${TD} hidden xl:table-cell`}><Stack values={t.runs.map((r) => r.env.host)} show={(h) => h.split(".")[0] ?? h} /></td>
                 <td className={`${TD} hidden whitespace-nowrap text-mute lg:table-cell`}>{last ? when(last, { dateStyle: "medium" }) : ""}</td>
                 <td className={`${TD} hidden xl:table-cell`}><PublishState runs={runs[0] ?? []} /></td>

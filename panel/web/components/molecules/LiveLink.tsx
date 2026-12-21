@@ -14,7 +14,7 @@ export function LiveLink() {
   const phase = STEPS.find((s) => s.id === a.phase)?.label.toLowerCase() ?? a.phase;
   return (
     <Pill short tone="chip" live to="/running" title={`Run ${a.runId ?? ""} started ${when(a.startedAt)}. Click for details.`}>
-      <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-pass" /><span className="truncate">{`Running ${a.key}${a.team ? ` · ${a.team}` : ""} · ${phase} · ${minsSince(a.startedAt)} min`}</span>
+      <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-pass" /><span className="truncate">{`Running ${a.key}${a.journey ? ` · ${a.journey}` : ""} · ${phase} · ${minsSince(a.startedAt)} min`}</span>
     </Pill>
   );
 }

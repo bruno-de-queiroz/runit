@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { plural, when } from "../../lib/format";
-import { byStart, projectOf, remoteOf, runsOf, sum, type Ticket } from "../../lib/runs";
+import { byStart, remoteOf, runsOf, sum, type Ticket } from "../../lib/runs";
 import { Select } from "../atoms/Select";
 import { Text } from "../atoms/Text";
 import { EmptyState } from "../molecules/EmptyState";
@@ -16,7 +16,7 @@ import { CriteriaPanel } from "./CriteriaPanel";
 import { RunActions } from "./RunActions";
 import { SideRail } from "./SideRail";
 
-// One ticket: pick a run (what the teams did together), pick a team, then the clip with its checks and the criteria beside it.
+// One ticket: pick a run (what the teams did together), pick a journey, then the clip with its checks and the criteria beside it.
 export function RunDetail({ ticket, runId, local }: { ticket: Ticket; runId?: string; local?: boolean }) {
   const navigate = useNavigate();
   const run = ticket.runs.find((x) => x.id === runId) ?? ticket.runs.filter((x) => x.group === ticket.runs[0]?.group).sort(byStart)[0];
@@ -25,7 +25,7 @@ export function RunDetail({ ticket, runId, local }: { ticket: Ticket; runId?: st
 
   const runs = runsOf(ticket), inRun = ticket.runs.filter((x) => x.group === run.group).sort(byStart);
   const go = (id: string) => !local && void navigate({ to: "/$key/$run", params: { key: ticket.key, run: id } });
-  const label = (g: typeof runs[number], i: number) => [`${when(g.map((x) => x.startedAt).filter(Boolean).sort().at(-1))}`, plural(g.length, "team"), i === 0 && "latest"].filter(Boolean).join(" · ");
+  const label = (g: typeof runs[number], i: number) => [`${when(g.map((x) => x.startedAt).filter(Boolean).sort().at(-1))}`, plural(g.length, "journey", "journeys"), i === 0 && "latest"].filter(Boolean).join(" · ");
   return (
     <div className="grid gap-5">
       <div className="grid gap-5 px-6 pt-6">
@@ -43,7 +43,7 @@ export function RunDetail({ ticket, runId, local }: { ticket: Ticket; runId?: st
       <SideRail label="Criteria and questions" top={<TakeSelect runs={inRun} run={run} onPick={go} />} main={
         <div className="grid gap-5 px-6 pb-6">
           <ClipPlayer key={run.id} run={run} below={<div className="flex items-center gap-3"><ProgressBar counts={run.counts} /><Results counts={sum([run])} /></div>} />
-          <div className="-mt-5 border-t border-line pt-5"><Facts items={[["Team", run.env.team], ["Project", projectOf(run)], ["Environment", run.env.host], ["Locale", run.env.locale], ["Mode", run.mode], ["Runner", run.runner], ["Started", when(run.startedAt)], ["Run id", <span key="r" className="font-mono">{run.runId}</span>], ...(local ? [] : [["Local folder", <span key="l" className="font-mono">{ticket.localPath}</span>] as [string, ReactNode]])]} /></div>
+          <div className="-mt-5 border-t border-line pt-5"><Facts items={[["Journey", run.env.journeyName], ...run.env.params.map((p) => [p.label, p.value] as [string, ReactNode]), ["Environment", run.env.host], ["Mode", run.mode], ["Runner", run.runner], ["Started", when(run.startedAt)], ["Run id", <span key="r" className="font-mono">{run.runId}</span>], ...(local ? [] : [["Local folder", <span key="l" className="font-mono">{ticket.localPath}</span>] as [string, ReactNode]])]} /></div>
         </div>
       }>
         <CriteriaPanel key={run.id} run={run} inRun={inRun} />

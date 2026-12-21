@@ -14,7 +14,7 @@ export const AgentAnswer = z.object({
   questions: z.array(z.object({ id: z.string(), text: z.string(), options: z.array(z.string()).optional() })).optional(),
   step: z.enum(["setup", "extract", "testing"]).optional(),
   session: z.string().optional(),
-  played: z.object({ key: z.string(), runs: z.array(z.object({ runId: z.string(), team: z.string().optional(), errors: z.array(z.string()), counts: z.record(z.string(), z.number()) })) }).optional(),
+  played: z.object({ key: z.string(), runs: z.array(z.object({ runId: z.string(), journey: z.string().optional(), errors: z.array(z.string()), counts: z.record(z.string(), z.number()) })) }).optional(),
 });
 export type AgentAnswer = z.infer<typeof AgentAnswer>;
 
@@ -33,9 +33,9 @@ export type Settings = z.infer<typeof Settings>;
 
 // The run being tested right now (written by the skill), and the phases it goes through.
 export const Active = z.object({
-  key: z.string(), runId: z.string().optional(), team: z.string().optional(), project: z.string().optional(), env: z.string().optional(), locale: z.string().optional(),
+  key: z.string(), runId: z.string().optional(), journey: z.string().optional(), env: z.string().optional(), params: z.array(z.object({ label: z.string(), value: z.string() })).optional(),
   title: z.string().optional(), phase: z.string(), startedAt: z.string(),
-  acs: z.array(z.object({ id: z.string(), text: z.string(), team: z.string().optional(), status: Status.optional(), confidence: z.number().optional() })).optional(),
+  acs: z.array(z.object({ id: z.string(), text: z.string(), journey: z.string().optional(), status: Status.optional(), confidence: z.number().optional() })).optional(),
 }).nullable();
 export type Active = z.infer<typeof Active>;
 export const STEPS = [

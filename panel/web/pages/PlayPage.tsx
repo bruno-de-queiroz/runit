@@ -78,7 +78,7 @@ export function PlayPage() {
       <Notice tone="ok" title="Dry run finished" detail={answer.message} action={<Button onClick={() => again(mine.id)}>Run it again</Button>} />
       {answer.played?.runs.map((r) => (
         <div key={r.runId} className="flex flex-wrap items-center gap-3">
-          <Link to="/$key/$run" params={{ key: answer.played?.key ?? "", run: r.runId }} className="font-mono">{r.runId}</Link>{r.team && <Text tone="muted">{r.team}</Text>}
+          <Link to="/$key/$run" params={{ key: answer.played?.key ?? "", run: r.runId }} className="font-mono">{r.runId}</Link>{r.journey && <Text tone="muted">{r.journey}</Text>}
           {(["PASS", "FAIL", "BLOCKED", "UNVERIFIABLE", "NOT_RUN"] as const).filter((s) => r.counts[s]).map((s) => <Badge key={s} status={s} count={r.counts[s]} />)}
         </div>
       ))}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { journeyOf, type Run } from "../../lib/runs";
+import { journeyOf, paramsLine, type Run } from "../../lib/runs";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
 import { Mark } from "../atoms/Mark";
 import { Text } from "../atoms/Text";
@@ -32,7 +32,7 @@ export function CriteriaPanel({ run, inRun }: { run: Run; inRun: Run[] }) {
         {!run.acs.length ? <Text tone="muted">No criteria in this run.</Text>
           : !grouped ? <div className="grid gap-1">{run.acs.map((a) => <Criterion key={a.id} run={run} ac={a} />)}</div>
           : names.map((n) => {
-            const list = run.acs.filter((a) => (journeyOf(a) ?? "?") === n), mine = n === own, of = inRun.filter((x) => x.env.journey === n), name = of.find((x) => x.env.journeyName)?.env.journeyName, teams = [...new Set(of.map((x) => x.env.team))].join(", ");
+            const list = run.acs.filter((a) => (journeyOf(a) ?? "?") === n), mine = n === own, of = inRun.filter((x) => x.env.journey === n), name = of.find((x) => x.env.journeyName)?.env.journeyName, teams = [...new Set(of.map(paramsLine))].join(", ");
             return (
               <div key={n} ref={mine ? mineRef : undefined} className="scroll-mt-2"><Collapsible defaultOpen={mine}>
                 <CollapsibleTrigger className="flex w-full cursor-pointer items-baseline gap-2 border-b border-line py-2 text-left font-medium"><span className="whitespace-nowrap">{name ?? `Journey ${n}`}</span>{name && <Text as="span" tone="small" className="font-mono font-normal">{n}</Text>}<Text as="span" tone="small" className="min-w-0 truncate font-normal">{mine ? (name ? teams : "") : `not applicable to this team${!name && teams ? ` · ${teams}` : ""}`}</Text><Text as="span" tone="small" className="ml-auto tabular-nums">{list.length}</Text></CollapsibleTrigger>

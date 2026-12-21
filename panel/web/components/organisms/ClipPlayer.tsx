@@ -33,7 +33,7 @@ export function ClipPlayer({ run, below }: { run: Run; below?: ReactNode }) {
   return (
     <div className="grid gap-3">
       <div className="relative overflow-hidden rounded-xl bg-stage">
-        <video ref={video} key={clip?.id} src={clip ? clip.url ?? `/media/${clip.id}` : undefined} controls preload="metadata" aria-label={`Recording for ${run.env.team ?? run.slug}`} style={{ maxHeight: height.size }} className="mx-auto block w-full"
+        <video ref={video} key={clip?.id} src={clip ? clip.url ?? `/media/${clip.id}` : undefined} controls preload="metadata" aria-label={`Recording for ${run.env.journeyName ?? run.slug}`} style={{ maxHeight: height.size }} className="mx-auto block w-full"
           onLoadStart={() => setBusy(true)} onLoadedMetadata={(e) => { setDuration(e.currentTarget.duration); setBusy(false); }} onCanPlay={() => setBusy(false)} onError={() => setBusy(false)}
           onWaiting={(e) => setBusy(e.currentTarget.readyState < 3)} onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)} />
         <div role="status" aria-label="Loading the recording" className={cx("pointer-events-none absolute inset-0 grid place-items-center bg-stage/60", !busy && "hidden")}><Logo size={72} /></div>
