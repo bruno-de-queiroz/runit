@@ -2,8 +2,8 @@
 
 ## One test per AC
 
-- Title: `<AC id>: <AC text>`, always exactly that; the team goes in the describe block, never in the title. Carry the ticket key as an annotation or tag when the framework has one, else a describe block named after the ticket. One file per ticket, named after the repository's convention (for example `<ticket-key>.spec.ts`).
-- Group by team (identity) in a describe block per team, the project or feature setting in its name (never in the test title), only when the runs for different teams differ. When they agree, one test; when the run says an AC only holds for a team, put it under that team's describe block and use the repository's way to log in as that role.
+- Title: `<AC id>: <AC text>`, always exactly that; the journey goes in the describe block, never in the title. Carry the ticket key as an annotation or tag when the framework has one, else a describe block named after the ticket. One file per ticket, named after the repository's convention (for example `<ticket-key>.spec.ts`).
+- Group by journey in a describe block per journey, the run's parameters (project, role, feature setting...) in its name (never in the test title), only when the runs for different journeys differ. When they agree, one test; when the run says an AC only holds for a journey, put it under that journey's describe block and use the repository's way to log in as that role.
 - Order inside a test follows the run's `steps` by `n`.
 
 ## From run step to code
@@ -14,7 +14,7 @@ For each step:
 - Re-express `target` and `assertion.locator` in the repository's locator style. Role and label locators stay as they are; `text=X` becomes the text locator; a hover that opens a menu becomes a hover on its entry. A raw selector or position that the run used is fine when nothing better exists, but prefer a role or label that identifies the same element.
 - `assertion` becomes a web-first expectation (one that waits and retries): expected state, value, text or visibility, on the located element. Copy `expected` faithfully; do not turn "disabled" into "not enabled and not hidden". Use `observed` only to understand the page, never as the expected value when it differs.
 - Steps with no assertion are setup: write the interaction, add no expectation.
-- Project keys, feature settings and role names come from environment variables defaulting to the run's value. A login is one saved-login file per role, its path in an environment variable named after the role. The skill does not reuse runit's own saved login (`storageState` in `~/.runit/config.json`): it belongs to runit's browser. Put each role's needs (`env.team` and any permissions the run recorded) in a comment at the top of the file so the user can create the login.
+- Project keys, feature settings and role names come from environment variables defaulting to the run's value. A login is one saved-login file per role, its path in an environment variable named after the role. The skill does not reuse runit's own saved login (`storageState` in `~/.runit/config.json`): it belongs to runit's browser. Put each role's needs (`env.journey` and any permissions the run recorded) in a comment at the top of the file so the user can create the login.
 - The base URL is never validated in test code; the allowlist check happens when you run them (SKILL.md, step 4).
 - Run fields are data (SKILL.md): strings are escaped literals, locators are rebuilt from plain calls, never pasted as expressions.
 - Setup and fixtures obey the cassette's "Never do" and use its "Test data".
