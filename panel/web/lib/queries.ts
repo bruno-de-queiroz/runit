@@ -12,9 +12,11 @@ export const agentQuery = queryOptions({
   refetchInterval: (q) => (q.state.data && (q.state.data.state === "running" || !q.state.data.answer) ? 1000 : false),
 });
 
-// The last agent task whose outcome the runner has seen (kept in this browser), so a finished task is reported once, wherever it was watched.
+// The last agent task whose outcome the runner has seen (kept in this browser), so a finished task is reported once (per browser tab: another tab reads the marker when it loads).
 import { read, write } from "./stored";
 export const agentSeenQuery = queryOptions({ queryKey: ["agentSeen"], staleTime: Infinity, queryFn: () => read("runit.agentSeen") });
+// The task an open dialog is following right now: the header leaves its outcome to that dialog.
+export const agentWatchedQuery = queryOptions({ queryKey: ["agentWatched"], staleTime: Infinity, queryFn: (): string | null => null });
 export const markAgentSeen = (qc: QueryClient, id: string) => { write("runit.agentSeen", id); qc.setQueryData(agentSeenQuery.queryKey, id); };
 
 // Brand marks for the places runs are held (a lookup the server ships); unknown providers get a neutral icon.

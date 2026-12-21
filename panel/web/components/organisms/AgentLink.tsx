@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
-import { agentQuery, agentSeenQuery, markAgentSeen } from "../../lib/queries";
+import { agentQuery, agentSeenQuery, agentWatchedQuery, markAgentSeen } from "../../lib/queries";
 import { useToast } from "../../lib/toast";
 import { Button } from "../atoms/Button";
 import { Spinner } from "../atoms/Spinner";
 import { Modal } from "../molecules/Modal";
 import { Notice } from "../molecules/Notice";
+import { problem } from "../../lib/agentOutcome";
 
 const DOING: Record<string, string> = { import: "Importing", restore: "Restoring", summary: "Posting the summary", "write-summary": "Writing the summary" };
 
@@ -18,10 +19,11 @@ export function AgentLink() {
   const toast = useToast();
   const { data: t } = useQuery(agentQuery);
   const { data: seen } = useQuery(agentSeenQuery);
+  const { data: watched } = useQuery(agentWatchedQuery);
   const [open, setOpen] = useState(false);
-  const stop = useMutation({ mutationFn: (id: string) => api(`/api/agent/${id}`, { method: "DELETE" }), onSuccess: () => qc.invalidateQueries({ queryKey: ["agent"] }) });
+  const stop = useMutation({ mutationFn: (id: string) => api(`/api/agent/${id}`, { method: "DELETE" }), onSuccess: (_r, id) => { markAgentSeen(qc, id); void qc.invalidateQueries({ queryKey: ["agent"] }); } }); // a task the runner stopped is not a failure to report
   const running = t?.state === "running";
-  const answer = t?.state === "finished" && t.answer && t.id !== seen ? t.answer : null;
+  const answer = t?.state === "finished" && t.answer && t.id !== seen && t.id !== watched ? t.answer : null;
   const worked = answer?.status === "done";
   const was = useRef(false);
   useEffect(() => { if (was.current && !running) { void qc.invalidateQueries({ queryKey: ["runs"] }); } was.current = running; }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -44,15 +46,14 @@ export function AgentLink() {
   );
   if (!answer || worked) return null;
   const failed = answer.status === "failed";
-  const title = failed ? "It did not work" : answer.status === "needs_login" ? "Needs a login" : "Needs your input";
-  const detail = answer.status === "needs_login" ? `${answer.message}. ${answer.login?.how ?? ""}`.trim() : answer.status === "needs_input" ? `${answer.message} Start it again from the page that asked.` : answer.message;
+  const { tone, title, detail } = problem(answer, " Start it again from the page that asked.");
   return (
     <>
-      <button type="button" role="status" title={`${doing}: ${title.toLowerCase()}. Click to see why.`} onClick={() => setOpen(true)} className={`inline-flex max-w-72 items-center gap-2 rounded-full px-3 py-1 ${failed ? "bg-fail/12 text-fail" : "bg-hover text-mute"}`}>
+      <button type="button" title={`${doing}: ${title.toLowerCase()}. Click to see why.`} onClick={() => setOpen(true)} className={`inline-flex max-w-72 items-center gap-2 rounded-full px-3 py-1 ${failed ? "bg-fail/12 text-fail" : "bg-hover text-mute"}`}>
         <span className="truncate">{failed ? `${doing} failed` : `${doing}: ${title.toLowerCase()}`}</span>
       </button>
       <Modal open={open} onClose={() => { setOpen(false); markAgentSeen(qc, t.id); }} title={doing}>
-        <Notice tone={failed ? "bad" : "wait"} title={title} detail={detail} />
+        <Notice tone={tone} title={title} detail={detail} />
       </Modal>
     </>
   );

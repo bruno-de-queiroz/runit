@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAgentTask, type TaskRequest } from "../../lib/useAgentTask";
 import { useToast } from "../../lib/toast";
+import { problem } from "../../lib/agentOutcome";
 import { Button, LinkButton } from "../atoms/Button";
 import { Input } from "../atoms/Input";
 import { Modal } from "../molecules/Modal";
@@ -37,9 +38,9 @@ export function AgentDialog({ open, onClose, title, description, label, askLink,
   if (agent.error) notice = { tone: "bad", title: "Could not do that", detail: agent.error };
   else if (running) notice = { tone: "working", title: "Working", detail: t?.events.at(-1) ?? "", action: t && <Button disabled={agent.stop.isPending} onClick={() => agent.stop.mutate(t.id)}>Stop</Button> };
   else if (a?.status === "done") notice = { tone: "ok", title: "Done", detail: a.message + (a.imported?.clips !== undefined ? ` ${a.imported.clips} clip/screenshot file(s) copied.` : ""), body: a.link?.startsWith("https://") && <LinkButton href={a.link} target="_blank" rel="noopener">Open</LinkButton> };
-  else if (a?.status === "needs_login") notice = { tone: "wait", title: "Needs a login", detail: `${a.message}. ${a.login?.how ?? ""}`.trim() };
-  else if (a?.status === "needs_input") notice = { tone: "wait", title: "Needs your input", detail: a.message, body: a.choose?.runs.length ? <RunPicker choose={a.choose} onPick={(runs) => run({ runs })} /> : a.questions?.length ? <Questions questions={a.questions} onAnswer={(given) => run({ answers: given })} /> : null };
-  else if (a) notice = { tone: "bad", title: "It did not work", detail: a.message };
+  else if (a?.status === "needs_login") notice = problem(a);
+  else if (a?.status === "needs_input") notice = { ...problem(a), body: a.choose?.runs.length ? <RunPicker choose={a.choose} onPick={(runs) => run({ runs })} /> : a.questions?.length ? <Questions questions={a.questions} onAnswer={(given) => run({ answers: given })} /> : null };
+  else if (a) notice = problem(a);
 
   return (
     <Modal open={open} onClose={close} title={title} description={description}
