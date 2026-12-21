@@ -1,0 +1,9 @@
+{
+  "allowedHosts": ["localhost", "127.0.0.1", "staging.example.com", "*.preview.example.com"],
+  "storage": { "kind": "remote", "url": "https://storage.example.com/evidence-folder" },
+  "ticketing": { "kind": "remote", "url": "https://tickets.example.com" },
+  "titlePrefix": "[DRAFT] ",
+  "defaultLocale": "en",
+  "agent": { "model": "haiku", "fetchBudgetUsd": 1, "postBudgetUsd": 0.1 },
+  "storageState": "~/.runit/state/default.json"
+}

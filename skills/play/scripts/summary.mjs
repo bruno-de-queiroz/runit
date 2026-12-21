@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+// Writes the summary for a run, in the layout of references/summary-template.md, from the validated run.json
+// files of one run (one per team). It only writes a local file, <base-run-id>-summary.md, next to them: it never posts anything.
+// runit shows and edits that file; the comment is posted only when the runner asks the agent to.
+// Usage: summary.mjs <run.json>... [--footer "<effort line>"] [--out <file>]
+//   <base-run-id> is the run id without the team suffix: the longest common prefix of the run ids (the run id itself for one team).
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { isMain } from "../../../lib/is-main.mjs";
+import { tilde } from "../../../lib/home.mjs";
+import { readPublish } from "../../../lib/publish.mjs";
+
+const EMOJI = { PASS: "✅", FAIL: "❌", BLOCKED: "🚫", UNVERIFIABLE: "❓", NOT_RUN: "⚪" };
+
+export function baseRunId(runIds) {
+  if (runIds.length === 1) return runIds[0];
+  const parts = runIds.map((id) => id.split("-"));
+  const common = [];
+  for (let i = 0; parts.every((p) => p[i] !== undefined && p[i] === parts[0][i]); i++) common.push(parts[0][i]);
+  return common.join("-") || runIds[0];
+}
+
+const mins = (ms) => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`; };
+
+// runs: [{ run, dir, remoteUrl? }] in the order the teams were tested.
+export function buildDraft(runs, { footer } = {}) {
+  const first = runs[0].run, key = first.ticket.key;
+  const teams = runs.map((x) => x.run.env.team);
+  const teamLines = runs.map((x) => { const e = x.run.env; return e.journeyName ? `${e.team} (journey ${e.journey}: ${e.journeyName})` : e.team; });
+  const when = new Date(first.startedAt).toISOString().slice(0, 16).replace("T", " ") + " UTC";
+  const evidence = runs.map((x) => x.remoteUrl).find(Boolean) ?? `not uploaded, the files are in ${tilde(runs[0].dir)}`;
+  const ticketAcs = first.acs.filter((a) => a.origin !== "proposed").sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+  const status = (run, id) => run.acs.find((a) => a.id === id)?.status ?? "NOT_RUN";
+  const out = [
+    "## UAT Agent Summary",
+    `- Date: ${when}`,
+    `- Run ID: ${baseRunId(runs.map((x) => x.run.runId))}`,
+    `- Environment: ${first.env.url ?? first.env.host ?? first.env.name ?? ""}`,
+    `- Project: ${first.env.project ?? ""}`,
+    `- Evidence: ${evidence}`,
+    "- Teams:", ...teamLines.map((t) => `    - ${t}`),
+    "", "### Acceptance Criterias", "", ...ticketAcs.map((a) => `- ${a.id}: ${a.text}`),
+    "", "### Validations", "",
+    `| AC | ${teams.join(" | ")} |`, `|---|${teams.map(() => "---|").join("")}`,
+    ...ticketAcs.map((a) => `| ${a.id} | ${runs.map((x) => EMOJI[status(x.run, a.id)] ?? "⚪").join(" | ")} |`),
+    "", "#### Recordings",
+    ...runs.map((x) => {
+      const clips = x.run.video?.path ? [x.run.video.path] : [];
+      return `- ${x.run.env.team}: ${clips.length ? clips.map((c) => (x.run.video?.link ? `[${c}](${x.run.video.link})` : tilde(join(x.dir, c)))).join(", ") : "no clip recorded"}`;
+    }),
+  ];
+  const block = (title, wanted) => {
+    const lines = [];
+    for (const a of ticketAcs) {
+      const per = runs.filter((x) => x.run.acs.find((y) => y.id === a.id)?.status === wanted);
+      if (!per.length) continue;
+      lines.push(`- ${a.id}`);
+      for (const x of per) {
+        const ac = x.run.acs.find((y) => y.id === a.id);
+        lines.push(`    - ${per.length === runs.length && runs.length > 1 ? "all teams" : x.run.env.team}: ${ac.reason ?? ""}`);
+        for (const s of ac.steps ?? []) if (s.screenshot) lines.push(`        - ${s.screenshot}`);
+      }
+    }
+    return lines.length ? ["", `#### ${title}`, ...lines] : [];
+  };
+  out.push(...block("Blockers", "BLOCKED"), ...block("Bugs", "FAIL"));
+  const qs = runs.flatMap((x) => x.run.questions ?? []);
+  if (qs.length) out.push("", "#### Questions", ...qs.map((q, i) => `- Q${i + 1}: ${q.text}${q.relatedAc ? ` (${q.relatedAc})` : ""}${q.severity === "fyi" ? " [FYI]" : ""}`));
+  const took = mins(Math.max(...runs.map((x) => new Date(x.run.finishedAt))) - Math.min(...runs.map((x) => new Date(x.run.startedAt))));
+  out.push("", "####", footer ?? `This run took ${took} of browser testing; tokens and model not measured (run scripts/effort.mjs and pass --footer to replace this line)`);
+  return { key, base: baseRunId(runs.map((x) => x.run.runId)), text: out.join("\n") + "\n" };
+}
+
+// run.json files of one run (one per team) -> the summary file next to them. Never posts anything; a file already there is replaced
+// only when `overwrite` is set (the dashboard never sets it: an edited summary must not be lost).
+export function writeSummary(files, { footer, out, overwrite = true } = {}) {
+  const runs = files.map((f) => {
+    const dir = dirname(resolve(f)), run = JSON.parse(readFileSync(f, "utf8"));
+    const pf = join(dir, `${run.runId}-publish.json`);
+    return { run, dir, remoteUrl: existsSync(pf) ? readPublish(pf)?.remote?.url : undefined };
+  }).sort((a, b) => String(a.run.startedAt).localeCompare(String(b.run.startedAt)));
+  const d = buildDraft(runs, { footer });
+  const path = out ?? join(runs[0].dir, `${d.base}-summary.md`);
+  if (!overwrite && existsSync(path) && readFileSync(path, "utf8").trim()) throw new Error("a summary for these runs already exists; open it to read or edit it");
+  writeFileSync(path, d.text);
+  return { path, base: d.base, key: d.key };
+}
+
+if (isMain(import.meta.url)) {
+  const args = process.argv.slice(2), opt = (n) => { const i = args.indexOf(n); return i > -1 ? args[i + 1] : null; };
+  const files = args.filter((a, i) => a.endsWith(".json") && args[i - 1] !== "--footer" && args[i - 1] !== "--out");
+  if (!files.length) { console.error('usage: summary.mjs <run.json>... [--footer "<line>"] [--out <file>]'); process.exit(2); }
+  const { path } = writeSummary(files, { footer: opt("--footer"), out: opt("--out") });
+  console.log(`draft written to ${path} (not posted)`);
+}

@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+/* The dashboard's own tokens (same values as before the rewrite); components use them only through the utilities below. */
+/* Each colour is written once as light-dark(light, dark); color-scheme picks the side: the OS by default, or the header's choice (data-theme). */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(oklch(0.982 0.002 250), oklch(0.16 0.003 250)); --surface: light-dark(oklch(0.997 0.001 250), oklch(0.2 0.003 250));
+  --ink: light-dark(oklch(0.2 0.004 250), oklch(0.95 0.003 250)); --mute: light-dark(oklch(0.45 0.006 250), oklch(0.74 0.006 250));
+  --line: light-dark(oklch(0.9 0.004 250), oklch(0.3 0.004 250)); --hover: light-dark(oklch(0.962 0.004 250), oklch(0.245 0.004 250));
+  --chip: light-dark(oklch(0.953 0.004 250), oklch(0.27 0.004 250)); --accent: light-dark(oklch(0.5 0.19 258), oklch(0.76 0.12 250));
+  --action: #00d68f; --on-action: oklch(0.2 0.004 250);
+  --pass: light-dark(oklch(0.5 0.13 162), #00d68f); --fail: light-dark(oklch(0.52 0.21 17), #ff2e63);
+  --warn: light-dark(oklch(0.5 0.11 85), #ffd60a); --na: light-dark(oklch(0.45 0.006 250), oklch(0.74 0.006 250));
+  --stage: light-dark(oklch(0.15 0.004 250), oklch(0.12 0.003 250));
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+@theme inline {
+  --color-bg: var(--bg); --color-surface: var(--surface); --color-ink: var(--ink); --color-mute: var(--mute); --color-line: var(--line);
+  --color-hover: var(--hover); --color-chip: var(--chip); --color-accent: var(--accent); --color-action: var(--action); --color-on-action: var(--on-action); --color-pass: var(--pass); --color-fail: var(--fail);
+  --color-warn: var(--warn); --color-na: var(--na); --color-stage: var(--stage);
+  --font-sans: Roboto, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@layer base {
+  html { scrollbar-gutter: stable; }
+  /* Tailwind resets buttons to the arrow; every button that can be pressed shows the hand. */
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), [role="tab"], summary { cursor: pointer; }
+  body { @apply bg-bg font-sans text-sm text-ink; line-height: 20px; margin: 0; }
+  a { @apply text-accent no-underline hover:underline; }
+  /* Yellow alone is too pale on the light page, so a thin ink ring sits inside it (the shadow fills the 2px gap): the focus stays visible on both themes. */
+  :focus-visible { @apply outline-2 outline-offset-2 outline-action rounded; box-shadow: 0 0 0 2px var(--ink); }
+  [hidden] { display: none !important; }
+}
+
+/* The animated logo: three bars slide in, take a colour, settle. Nothing else in the panel uses keyframes. */
+@layer components {
+  .logo .bar { transform-box: fill-box; animation-duration: 4s; animation-iteration-count: infinite; animation-fill-mode: both; fill: currentColor; }
+  .logo .from-top { transform-origin: 50% 100%; animation-name: logoFromTop, logoTint; animation-timing-function: linear, linear; }
+  .logo .from-bottom { transform-origin: 50% 0%; animation-name: logoFromBottom, logoTint; animation-timing-function: linear, linear; }
+  .logo .b1 { --a: #ff2e63; --b: #ff9f1c; animation-delay: 0s; }
+  .logo .b2 { --a: #7c3aed; --b: #00b8ff; animation-delay: 0.12s; }
+  .logo .b3 { --a: #00d68f; --b: #ffd60a; animation-delay: 0.24s; }
+  @media (prefers-reduced-motion: reduce) { .logo .bar { animation: none; } }
+}
+@keyframes logoFromTop { 0% { transform: translateY(-340px) scaleY(1.5); animation-timing-function: cubic-bezier(.22, 1, .36, 1); } 20% { transform: translateY(0) scaleY(1); } 80% { transform: translateY(0) scaleY(1); animation-timing-function: cubic-bezier(.7, 0, .84, 0); } 92%, 100% { transform: translateY(-340px) scaleY(1.5); } }
+@keyframes logoFromBottom { 0% { transform: translateY(340px) scaleY(1.5); animation-timing-function: cubic-bezier(.22, 1, .36, 1); } 20% { transform: translateY(0) scaleY(1); } 80% { transform: translateY(0) scaleY(1); animation-timing-function: cubic-bezier(.7, 0, .84, 0); } 92%, 100% { transform: translateY(340px) scaleY(1.5); } }
+@keyframes logoTint { 0% { fill: var(--a); } 8% { fill: var(--b); } 19%, 80% { fill: currentColor; } 86% { fill: var(--b); } 92%, 100% { fill: var(--a); } }
+
+/* A field shows its focus with its own border turned yellow and thickened: one edge, no gap, no second ring. (Unlayered, so it wins over the utilities that colour the border.) */
+input:focus-visible, textarea:focus-visible, [role="combobox"]:focus-visible, [aria-haspopup="listbox"]:focus-visible {
+  outline: none; border-color: var(--action); box-shadow: 0 0 0 2px var(--action);
+}

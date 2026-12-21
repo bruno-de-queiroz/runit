@@ -1,0 +1,54 @@
+import { useEffect, useRef, useState } from "react";
+import { journeyOf, type Run } from "../../lib/runs";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
+import { Mark } from "../atoms/Mark";
+import { Text } from "../atoms/Text";
+import { Criterion } from "../molecules/Criterion";
+import { Screenshots } from "../molecules/Screenshots";
+import { Section } from "../molecules/Section";
+
+// The side of the detail page: the criteria (grouped by journey when the run has journeys), the open questions, and any screenshot that belongs to neither.
+export function CriteriaPanel({ run, inRun }: { run: Run; inRun: Run[] }) {
+  const own = run.env.journey, grouped = !!own && run.acs.some(journeyOf);
+  const used = new Set([...run.acs.flatMap((a) => a.shots), ...run.questions.map((q) => q.screenshot)]);
+  const other = Object.keys(run.shots).filter((n) => !used.has(n));
+  const names = grouped ? [...new Set(run.acs.map((a) => journeyOf(a) ?? "?"))] : [];
+  // The blocks keep their order; the one for this team's journey is open and scrolled into view.
+  const mineRef = useRef<HTMLDivElement>(null);
+  // Room under the last block, so the team's journey can always reach the top of the panel. The scroll waits for that room to be drawn.
+  const [room, setRoom] = useState(0), at = useRef(0);
+  useEffect(() => {
+    const el = mineRef.current, box = el?.closest<HTMLElement>("[data-rail-scroll]");
+    if (!el || !box) return;
+    const lead = 8; // where the panel's content starts, under its top row
+    at.current = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - lead;
+    const need = Math.max(0, at.current + box.clientHeight - (box.scrollHeight - room));
+    if (need !== room) setRoom(need);
+    else box.scrollTop = at.current; // only the panel scrolls, never the page
+  }, [room]);
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-6">
+      <Section title="Criteria" count={run.acs.filter((a) => !a.na).length}>
+        {!run.acs.length ? <Text tone="muted">No criteria in this run.</Text>
+          : !grouped ? <div className="grid gap-1">{run.acs.map((a) => <Criterion key={a.id} run={run} ac={a} />)}</div>
+          : names.map((n) => {
+            const list = run.acs.filter((a) => (journeyOf(a) ?? "?") === n), mine = n === own, of = inRun.filter((x) => x.env.journey === n), name = of.find((x) => x.env.journeyName)?.env.journeyName, teams = [...new Set(of.map((x) => x.env.team))].join(", ");
+            return (
+              <div key={n} ref={mine ? mineRef : undefined} className="scroll-mt-2"><Collapsible defaultOpen={mine}>
+                <CollapsibleTrigger className="flex w-full cursor-pointer items-baseline gap-2 border-b border-line py-2 text-left font-medium"><span className="whitespace-nowrap">{name ?? `Journey ${n}`}</span>{name && <Text as="span" tone="small" className="font-mono font-normal">{n}</Text>}<Text as="span" tone="small" className="min-w-0 truncate font-normal">{mine ? (name ? teams : "") : `not applicable to this team${!name && teams ? ` · ${teams}` : ""}`}</Text><Text as="span" tone="small" className="ml-auto tabular-nums">{list.length}</Text></CollapsibleTrigger>
+                <CollapsiblePanel className="grid gap-1 pt-1">{list.map((a) => <Criterion key={a.id} run={run} ac={a} />)}</CollapsiblePanel>
+              </Collapsible></div>
+            );
+          })}
+      </Section>
+      <Section title="Questions" count={run.questions.length || undefined}>
+        {run.questions.length ? run.questions.map((q, i) => (
+          <div key={i} className="grid grid-cols-[16px_minmax(0,1fr)] gap-2"><span className="mt-0.5"><Mark kind={q.severity === "high" ? "fail" : "question"} /></span>
+            <div className="grid gap-1.5"><Text tone="small">{q.severity}{q.ac ? ` · ${q.ac}` : ""}</Text><Text>{q.text}</Text><Screenshots run={run} names={[q.screenshot]} /></div></div>
+        )) : <Text tone="muted">The agent raised no open questions for this run.</Text>}
+      </Section>
+      {other.length > 0 && <Section title="Other screenshots" count={other.length}><Screenshots run={run} names={other} /></Section>}
+      {room > 0 && <div aria-hidden="true" style={{ height: room }} />}
+    </div>
+  );
+}

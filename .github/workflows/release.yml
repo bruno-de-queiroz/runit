@@ -1,0 +1,49 @@
+name: release
+# Every commit to main: the shared checks (checks.yml: typecheck, lint, build, panel/dist is current, tests; ubuntu only); if they all pass, semantic-release reads the conventional commits, creates the
+# tag and the GitHub release, and pushes one `chore: bump version to X [skip ci]` commit (package.json and .claude-plugin/plugin.json)
+# with the workflow's own token. Same shape as the oosh pipeline.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    # A newer commit replaces the checks still running for an older one (the newer run covers it).
+    concurrency:
+      group: checks-${{ github.ref }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/checks.yml
+  release:
+    needs: checks
+    # Never cancelled once started: stopping semantic-release half way could leave a tag without its version commit.
+    # A release waiting behind it is replaced by the newer one, which sees every commit since the last tag.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    # The version commit itself carries [skip ci]; a chore commit never releases.
+    if: |
+      github.actor != 'dependabot[bot]' &&
+      !contains(github.event.head_commit.message, '[skip ci]') &&
+      !startsWith(github.event.head_commit.message, 'chore')
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # A commit type alone must not release: skip it when nothing the plugin ships changed since the last tag (docs, README, tests, workflows).
+      - id: ships
+        run: echo "changed=$(node scripts/ships-changes.mjs)" >> "$GITHUB_OUTPUT"
+      - name: Install the release tooling (not a dependency of the plugin)
+        if: steps.ships.outputs.changed == 'true'
+        run: npm install --no-save --no-package-lock semantic-release@24 @semantic-release/exec@6 @semantic-release/git@10 conventional-changelog-conventionalcommits@8
+      - run: npx semantic-release
+        if: steps.ships.outputs.changed == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
