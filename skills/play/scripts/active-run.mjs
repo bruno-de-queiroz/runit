@@ -2,9 +2,10 @@
 // The "a test run is executing" marker: one small file the skill writes while it works and removes when it is done,
 // so the runit panel on this machine can show it. The marker is advisory: it expires if nobody refreshes it
 // (a crashed run must not look active forever), and it never leaves the machine.
-// Usage: active-run.mjs set --key SC-123 [--run-id <id>] [--team <name>] [--phase setup|extract|testing|publishing]
-//                           [--title <ticket title>] [--env <url>] [--project <key>] [--locale <code>] [--acs-file <json>] [--confirmed]
-//        --acs-file is a JSON array of { id, text, team?, confidence?, status? } (status: PASS FAIL BLOCKED UNVERIFIABLE NOT_RUN); it replaces the list.
+// Usage: active-run.mjs set --key SC-123 [--run-id <id>] [--journey <name>] [--phase setup|extract|testing|publishing]
+//                           [--title <ticket title>] [--env <url>] [--param "Label=value"]... [--acs-file <json>] [--confirmed]
+//        --param is one value the cassette asked for (Label=value, repeat it); together they replace the marker's list.
+//        --acs-file is a JSON array of { id, text, journey?, confidence?, status? } (status: PASS FAIL BLOCKED UNVERIFIABLE NOT_RUN); it replaces the list.
 //        `--confirmed` says the runner just said yes to exactly this list; a new --acs-file without it clears that.
 //        `--phase testing` is refused until the marker holds the environment and the confirmed criteria.
 //        Everything but key and phase is shown on the dashboard's In progress page, so it is cut to a safe size here.
@@ -22,9 +23,10 @@ const text = (v, n = 300) => (typeof v === "string" ? v.replace(/\p{Cc}/gu, " ")
 // The marker is shown on a page: keep only what that page uses, as short plain strings.
 export function cleanPatch(patch) {
   const out = { ...patch };
-  for (const k of ["title", "project", "locale", "team"]) if (k in out) out[k] = text(out[k], k === "title" ? 300 : 80);
+  for (const k of ["title", "journey"]) if (k in out) out[k] = text(out[k], k === "title" ? 300 : 80);
+  if ("params" in out) out.params = (Array.isArray(out.params) ? out.params : []).slice(0, 8).map((p) => ({ label: text(p?.label, 40), value: text(p?.value, 120) })).filter((p) => p.label && p.value);
   if ("env" in out) out.env = /^https?:\/\//i.test(out.env ?? "") ? text(out.env, 300) : "";
-  if ("acs" in out) out.acs = (Array.isArray(out.acs) ? out.acs : []).slice(0, 100).map((a) => ({ id: text(a?.id, 20), text: text(a?.text, 300), ...(a?.team ? { team: text(a.team, 80) } : {}), ...(typeof a?.confidence === "number" && a.confidence >= 0 && a.confidence <= 1 ? { confidence: Math.round(a.confidence * 100) / 100 } : {}), ...(STATUSES.includes(a?.status) ? { status: a.status } : {}) })).filter((a) => a.id);
+  if ("acs" in out) out.acs = (Array.isArray(out.acs) ? out.acs : []).slice(0, 100).map((a) => ({ id: text(a?.id, 20), text: text(a?.text, 300), ...(a?.journey ? { journey: text(a.journey, 80) } : {}), ...(typeof a?.confidence === "number" && a.confidence >= 0 && a.confidence <= 1 ? { confidence: Math.round(a.confidence * 100) / 100 } : {}), ...(STATUSES.includes(a?.status) ? { status: a.status } : {}) })).filter((a) => a.id);
   return out;
 }
 export const MAX_AGE_MS = 2 * 60 * 60 * 1000;
@@ -83,11 +85,14 @@ if (isMain(import.meta.url)) {
   else if (cmd === "set") {
     let acs = null;
     if (opt("--acs-file")) { try { acs = JSON.parse(readFileSync(expand(opt("--acs-file")), "utf8")); } catch (e) { console.error(`--acs-file: ${e.message}`); process.exit(2); } }
-    const patch = { ...(rest.includes("--confirmed") ? { confirmedAt: new Date().toISOString() } : {}), key: opt("--key"), runId: opt("--run-id"), team: opt("--team"), phase: opt("--phase"), title: opt("--title"), env: opt("--env"), project: opt("--project"), locale: opt("--locale"), ...(acs ? { acs } : {}) };
+    const old = ["--team", "--project", "--locale"].find((f) => rest.includes(f));
+    if (old) { console.error(`${old} is gone: the journey is --journey <name>, and what the cassette asked for (team, project, locale...) is --param "Label=value", repeated`); process.exit(2); }
+    const params = rest.flatMap((x, i) => (x === "--param" && rest[i + 1] ? [rest[i + 1]] : [])).map((kv) => { const at = kv.indexOf("="); return { label: kv.slice(0, at), value: kv.slice(at + 1) }; });
+    const patch = { ...(rest.includes("--confirmed") ? { confirmedAt: new Date().toISOString() } : {}), key: opt("--key"), runId: opt("--run-id"), journey: opt("--journey"), phase: opt("--phase"), title: opt("--title"), env: opt("--env"), ...(params.length ? { params } : {}), ...(acs ? { acs } : {}) };
     const file = opt("--file") ?? activeFile(), gap = testingGap(patch, file);
     if (gap) { console.error(gap); process.exit(2); }
     const r = setActive(patch, file);
     if (!r.ok) { console.error(r.problem); process.exit(2); }
     if (patch.phase === "publishing") console.log("Publishing starts here: the test browser must be closed first (browser_close). Close it now if it is still open.");
-  } else { console.error("usage: active-run.mjs set --key K [--run-id R] [--team T] [--phase P] [--title T] [--env URL] [--project P] [--locale L] [--acs-file F] [--confirmed] | clear [--unpublished]"); process.exit(2); }
+  } else { console.error("usage: active-run.mjs set --key K [--run-id R] [--journey J] [--phase P] [--title T] [--env URL] [--param Label=value]... [--acs-file F] [--confirmed] | clear [--unpublished]"); process.exit(2); }
 }

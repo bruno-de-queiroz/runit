@@ -2,7 +2,7 @@
 // Validates a test run.json and enforces the verdict rules:
 //  - PASS needs at least one concrete assertion (locator, expected, observed) and no failed assertion.
 //  - FAIL / BLOCKED need a step with a screenshot.
-//  - env.locale is optional (the data locale the test used; the default is en).
+//  - env.params is the list of what the cassette asked for ({ label, value }: team, project, locale... whatever it declares); the run itself knows only the ticket, the environment and the journey.
 //  - proposed ACs are never judged; exploratory runs never produce PASS or FAIL.
 //  - warnings (never failures): a recorded clip with no timestamped step has no markers in runit or in the clip tags;
 //    a clip or screenshot not named after the run id can be mixed up with another run's files of the same ticket.
@@ -35,10 +35,12 @@ export function validateRun(run) {
   }
   if (!MODES.includes(run?.mode)) fail("mode", `must be one of ${MODES.join(", ")}`);
   if (!filled(run?.ticket?.key)) fail("ticket.key", "required");
-  for (const k of ["url", "project", "team"]) {
-    if (!filled(run?.env?.[k])) fail(`env.${k}`, "required");
-  }
-  if (run?.env?.locale != null && !filled(run.env.locale)) fail("env.locale", "must be a non-empty string (default is en)");
+  if (!filled(run?.env?.url)) fail("env.url", "required");
+  for (const k of ["team", "project", "projectKey", "locale"]) if (run?.env && k in run.env) fail(`env.${k}`, "is gone: what a cassette asks for (team, project, locale...) goes in env.params as { label, value }");
+  const params = run?.env?.params;
+  if (!Array.isArray(params) || params.length > 8) fail("env.params", "must be an array of at most 8 { label, value } (an empty one when the cassette asks for nothing)");
+  else params.forEach((x, i) => { if (!filled(x?.label) || !filled(x?.value) || x.label.length > 40 || x.value.length > 120 || /[\u0000-\u001f<>]/.test(x.label + x.value)) fail(`env.params[${i}]`, "needs a label (at most 40 characters) and a value (at most 120), plain text"); });
+  if (Array.isArray(params) && new Set(params.map((x) => x?.label)).size !== params.length) fail("env.params", "a label appears twice");
   const str = (v) => typeof v === "string";
   if (run?.env?.cassette != null && !(str(run.env.cassette) && CASSETTE_NAME.test(run.env.cassette))) fail("env.cassette", "must be the name of the cassette used (lowercase letters, digits and \"-\") or left out");
   if (run?.ticket?.url != null && !(str(run.ticket.url) && httpsUrl(run.ticket.url))) fail("ticket.url", "must be an https link or left out");
@@ -56,9 +58,9 @@ export function validateRun(run) {
   if (!Array.isArray(run?.acs)) fail("acs", "must be an array");
   const acs = Array.isArray(run?.acs) ? run.acs : [];
   const ids = new Set();
-  // Every run covers one journey (the letter of its ACs' ids). Other journeys' ACs stay in the file but are not this team's to run.
+  // Every run covers one journey (the letter of its ACs' ids). Other journeys' ACs stay in the file but are not this run's to run.
   const journey = run?.env?.journey;
-  if (!/^[A-Z]$/.test(journey ?? "")) fail("env.journey", "required: the one capital letter of the journey this team's run covers (A, B, ...)");
+  if (!/^[A-Z]$/.test(journey ?? "")) fail("env.journey", "required: the one capital letter of the journey this run covers (A, B, ...)");
   // What the letter means, in the runner's words. Optional for older runs (warnRun asks for it), but when present it is one short line.
   const jn = run?.env?.journeyName;
   if (jn !== undefined && (typeof jn !== "string" || !jn.trim() || jn.length > 32 || /[\r\n\u0000-\u001f<>]/.test(jn))) fail("env.journeyName", "must be a short name in plain text (at most 32 characters, no `<` or `>`): what the journey is, in the runner's words, for example Store manager");

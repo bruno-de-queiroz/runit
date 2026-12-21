@@ -14,22 +14,22 @@ test("nothing is active without a marker", () => assert.equal(readActive(file())
 
 test("set records the run, keeps startedAt for the same ticket, and refreshes updatedAt", () => {
   const f = file();
-  assert.equal(setActive({ key: "SC-1", team: "admins", phase: "testing" }, f, T0).ok, true);
+  assert.equal(setActive({ key: "SC-1", journey: "admins", phase: "testing" }, f, T0).ok, true);
   setActive({ key: "SC-1", phase: "publishing" }, f, T0 + 60_000);
   const a = readActive(f, T0 + 60_000);
   assert.equal(a.startedAt, "2026-12-10T10:00:00.000Z");
-  assert.equal(a.team, "admins");
+  assert.equal(a.journey, "admins");
   assert.equal(a.phase, "publishing");
   assert.equal(a.updatedAt, "2026-12-10T10:01:00.000Z");
 });
 
 test("a different ticket starts a fresh marker", () => {
   const f = file();
-  setActive({ key: "SC-1", team: "admins", phase: "testing" }, f, T0);
+  setActive({ key: "SC-1", journey: "admins", phase: "testing" }, f, T0);
   setActive({ key: "SC-2" }, f, T0 + 1000);
   const a = readActive(f, T0 + 1000);
   assert.equal(a.key, "SC-2");
-  assert.equal(a.team, undefined);
+  assert.equal(a.journey, undefined);
   assert.equal(a.phase, "setup");
 });
 
@@ -60,10 +60,10 @@ test("CLI: set then clear", () => {
 
 test("the details the In progress page shows are kept, merged, and cut to a safe size", () => {
   const f = file();
-  setActive({ key: "SC-1", env: "https://mc.example.com/p", project: "p", locale: "en", title: "A title\u0007x" }, f, T0);
+  setActive({ key: "SC-1", env: "https://mc.example.com/p", params: [{ label: "Project", value: "p" }, { label: "Locale", value: "en" }, { label: "", value: "x" }], title: "A title\u0007x" }, f, T0);
   setActive({ key: "SC-1", phase: "testing", acs: [{ id: "A1", text: "t".repeat(500), status: "PASS" }, { id: "A2", text: "u", status: "maybe" }, { text: "no id" }] }, f, T0 + 1000);
   const a = readActive(f, T0 + 1000);
-  assert.deepEqual([a.env, a.project, a.locale, a.title], ["https://mc.example.com/p", "p", "en", "A title x"]);
+  assert.deepEqual([a.env, a.params, a.title], ["https://mc.example.com/p", [{ label: "Project", value: "p" }, { label: "Locale", value: "en" }], "A title x"]);
   assert.deepEqual(a.acs.map((c) => [c.id, c.text.length, c.status]), [["A1", 300, "PASS"], ["A2", 1, undefined]]);
 });
 
@@ -79,7 +79,7 @@ test("testing cannot start before the marker holds the environment and the crite
   assert.equal(testingGap({ key: "SC-1", phase: "extract" }, f, T0), null);
   setActive({ key: "SC-1", env: "https://x.example.com/p" }, f, T0);
   assert.match(testingGap({ key: "SC-1", phase: "testing" }, f, T0), /--acs-file/);
-  const acs = [{ id: "A1", text: "t", team: "admins" }];
+  const acs = [{ id: "A1", text: "t", journey: "admins" }];
   assert.match(testingGap({ key: "SC-1", phase: "testing", acs }, f, T0), /--confirmed/);
   assert.equal(testingGap({ key: "SC-1", phase: "testing", acs, confirmedAt: "2026-12-14T10:00:00Z" }, f, T0), null);
   setActive({ key: "SC-1", acs, confirmedAt: "2026-12-14T10:00:00Z" }, f, T0);

@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { appKey, normalizeRoute, clean, emptyGraph, learn, show, prune, loadGraph, saveGraph } from "../skills/play/scripts/graph.mjs";
 
 const baseRun = () => ({
-  env: { url: "https://app-21722.preview.europe-west1.gcp.integration.example.com/", projectKey: "sample-40" },
+  env: { url: "https://app-21722.preview.europe-west1.gcp.integration.example.com/", params: [{ label: "Project", value: "sample-40" }] },
   acs: [
     {
       steps: [
@@ -26,7 +26,7 @@ test("PR previews collapse to one app, localhost keeps its port", () => {
 });
 
 test("routes drop query, hash, ids and the project key", () => {
-  assert.equal(normalizeRoute("https://h/sample-40/products?x=1#y", "sample-40"), "/:projectKey/products");
+  assert.equal(normalizeRoute("https://h/sample-40/products?x=1#y", [{ label: "Project", value: "sample-40" }]), "/:project/products");
   assert.equal(normalizeRoute("/p/products/a0747bc4-775b-4f08-a678-039e1559cb36/general"), "/p/products/:id/general");
   assert.equal(normalizeRoute("/orders/12345"), "/orders/:n");
   assert.equal(normalizeRoute("https://h/"), "/");
@@ -41,8 +41,8 @@ test("learn records pages, elements, quirks and navigation without ids", () => {
   const g = emptyGraph("app");
   learn(g, baseRun(), new Date("2026-12-07"));
   const ids = Object.keys(g.nodes);
-  assert.ok(ids.includes("page:/:projectKey/products"));
-  assert.ok(ids.includes("page:/:projectKey/products/:id/general"));
+  assert.ok(ids.includes("page:/:project/products"));
+  assert.ok(ids.includes("page:/:project/products/:id/general"));
   assert.ok(ids.every((i) => !/[0-9a-f]{8}-[0-9a-f]{4}/.test(i)));
   const el = Object.values(g.nodes).find((n) => n.type === "element" && n.quirk);
   assert.equal(el.quirk, "native input hidden offscreen");
@@ -55,9 +55,9 @@ test("learning twice counts once per run and never duplicates", () => {
   const n = Object.keys(g.nodes).length;
   learn(g, baseRun(), new Date("2026-12-08"));
   assert.equal(Object.keys(g.nodes).length, n);
-  assert.equal(g.nodes["page:/:projectKey/products"].seenCount, 2);
-  assert.equal(g.nodes["page:/:projectKey/products"].firstSeen, "2026-12-07");
-  assert.equal(g.nodes["page:/:projectKey/products"].lastSeen, "2026-12-08");
+  assert.equal(g.nodes["page:/:project/products"].seenCount, 2);
+  assert.equal(g.nodes["page:/:project/products"].firstSeen, "2026-12-07");
+  assert.equal(g.nodes["page:/:project/products"].lastSeen, "2026-12-08");
 });
 
 test("show marks stale entries and says hints only", () => {

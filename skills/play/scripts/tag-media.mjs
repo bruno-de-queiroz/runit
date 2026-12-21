@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Stamps a run's evidence files with who made them, so a file is self-describing wherever it travels:
-//   clip (.webm)  Matroska tags: RUNIT_GENERATOR=runit, run id, ticket, project, environment, team, locale, mode,
+//   clip (.webm)  Matroska tags: RUNIT_GENERATOR=runit, run id, ticket, journey, params, environment, mode,
 //                 status counts and RUNIT_MARKERS (one entry per check, error and question, with its clip time).
 //   screenshot    PNG tEXt chunks with the same identity plus RUNIT_CLIP (the clip it belongs to) and RUNIT_AT (when).
 // Everything comes from the validated run.json, so tags never disagree with a verdict. Re-running replaces the tags.
@@ -16,6 +16,7 @@ import { crc32 } from "node:zlib";
 import { spawnSync } from "node:child_process";
 import { basename, dirname, resolve } from "node:path";
 import { ffmpegBinaries } from "../../../lib/platform.mjs";
+import { normalizeEnv } from "../../../lib/runs.mjs";
 import { validateRun, warnRun } from "./validate-run.mjs";
 import { isMain } from "../../../lib/is-main.mjs";
 
@@ -59,7 +60,7 @@ export function buildMarkers(run) {
     version: 1,
     runId: run.runId,
     ticket: run.ticket,
-    env: run.env,
+    env: normalizeEnv(run.env),
     mode: run.mode,
     runner: run.runner,
     startedAt: run.startedAt,
@@ -81,7 +82,7 @@ export function clipDetails(run) {
 }
 
 export function runTags(run, doc = buildMarkers(run)) {
-  const e = run.env ?? {};
+  const e = normalizeEnv(run.env);
   const host = (() => { try { return new URL(e.url).host; } catch { return e.url ?? ""; } })();
   return {
     RUNIT_GENERATOR: "runit",
@@ -90,10 +91,9 @@ export function runTags(run, doc = buildMarkers(run)) {
     RUNIT_TICKET_URL: run.ticket?.url ?? "",
     RUNIT_TICKET_TITLE: run.ticket?.title ?? "",
     RUNIT_RUNNER: run.runner ?? "",
-    RUNIT_PROJECT: e.projectKey ?? e.project ?? "",
+    RUNIT_JOURNEY: e.journeyName ?? "",
+    RUNIT_PARAMS: JSON.stringify(e.params),
     RUNIT_ENV: host,
-    RUNIT_TEAM: e.team ?? "",
-    RUNIT_LOCALE: e.locale ?? "",
     RUNIT_MODE: run.mode ?? "",
     RUNIT_STARTED: run.startedAt ?? "",
     RUNIT_COUNTS: JSON.stringify(doc.counts),

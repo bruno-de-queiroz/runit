@@ -53,12 +53,14 @@ test("PASS with a failed assertion is rejected", () => {
   assert.ok(validateRun(run).some((e) => e.includes("failed assertion")));
 });
 
-test("env.locale is optional but must be a non-empty string", () => {
-  const run = load();
-  delete run.env.locale;
-  assert.deepEqual(validateRun(run), []);
-  run.env.locale = "";
-  assert.ok(validateRun(run).some((e) => e.includes("env.locale")));
+test("env.params lists what the cassette asked for; the old team, project and locale fields are refused in a new run", () => {
+  const ok = () => JSON.parse(readFileSync(new URL("../skills/play/references/run.example.json", import.meta.url), "utf8"));
+  assert.deepEqual(validateRun(ok()), []);
+  const none = ok(); none.env.params = []; assert.deepEqual(validateRun(none), []);
+  const missing = ok(); delete missing.env.params; assert.ok(validateRun(missing).some((e) => e.includes("env.params")));
+  for (const k of ["team", "project", "projectKey", "locale"]) { const r = ok(); r.env[k] = "x"; assert.ok(validateRun(r).some((e) => e.startsWith(`env.${k}`)), k); }
+  for (const bad of [{ label: "", value: "x" }, { label: "Team", value: "" }, { label: "T", value: "<b>" }, { label: "x".repeat(41), value: "v" }, "text"]) { const r = ok(); r.env.params = [bad]; assert.ok(validateRun(r).some((e) => e.includes("env.params[0]")), JSON.stringify(bad)); }
+  const twice = ok(); twice.env.params = [{ label: "Team", value: "a" }, { label: "Team", value: "b" }]; assert.ok(validateRun(twice).some((e) => /appears twice/.test(e)));
 });
 
 test("proposed ACs are never judged", () => {

@@ -11,10 +11,10 @@ test("the base run id is the longest common prefix, or the run id for one team",
 });
 
 test("the draft follows the template: summary, criteria, validations table, recordings, questions, footer", () => {
-  const b = structuredClone(example); b.env.team = "other"; b.runId += "-other"; b.acs[0].status = "FAIL"; b.acs[0].reason = "Button stayed enabled";
+  const b = structuredClone(example); b.env.journeyName = "other"; b.runId += "-other"; b.acs[0].status = "FAIL"; b.acs[0].reason = "Button stayed enabled";
   const a = structuredClone(example); a.runId += "-example"; 
   const { text, base } = buildDraft([{ run: a, dir: "/x" }, { run: b, dir: "/x" }], { footer: "This run took 9m" });
   assert.equal(base, "20261207-1432-ab12");
-  for (const part of ["## runit Summary", "- Run ID: 20261207-1432-ab12", "### Acceptance Criterias", "- A1: The save button is disabled while the form is invalid.", "| AC | example-team | other |", "| A1 | ✅ | ❌ |", "#### Recordings", "#### Bugs", "Button stayed enabled", "#### Questions", "- Q1: ", "(A1)", "####\nThis run took 9m"]) assert.ok(text.includes(part), part);
+  for (const part of ["## runit Summary", "- Run ID: 20261207-1432-ab12", "### Acceptance Criterias", "- A1: The save button is disabled while the form is invalid.", "| AC | Example journey | other |", "| A1 | ✅ | ❌ |", "#### Recordings", "#### Bugs", "Button stayed enabled", "#### Questions", "- Q1: ", "(A1)", "####\nThis run took 9m"]) assert.ok(text.includes(part), part);
   assert.ok(!text.includes("#### Blockers")); // empty blocks are omitted
 });

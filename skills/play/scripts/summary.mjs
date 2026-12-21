@@ -9,6 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { isMain } from "../../../lib/is-main.mjs";
 import { tilde } from "../../../lib/home.mjs";
 import { readPublish } from "../../../lib/publish.mjs";
+import { normalizeEnv } from "../../../lib/runs.mjs";
 
 const EMOJI = { PASS: "✅", FAIL: "❌", BLOCKED: "🚫", UNVERIFIABLE: "❓", NOT_RUN: "⚪" };
 
@@ -25,8 +26,9 @@ const mins = (ms) => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math
 // runs: [{ run, dir, remoteUrl? }] in the order the teams were tested.
 export function buildDraft(runs, { footer } = {}) {
   const first = runs[0].run, key = first.ticket.key;
-  const teams = runs.map((x) => x.run.env.team);
-  const teamLines = runs.map((x) => { const e = x.run.env; return e.journeyName ? `${e.team} (journey ${e.journey}: ${e.journeyName})` : e.team; });
+  const envs = runs.map((x) => normalizeEnv(x.run.env));
+  const names = envs.map((e) => e.journeyName ?? e.journey ?? ""); // the column and the line of each journey
+  const teamLines = envs.map((e, i) => `${names[i]} (journey ${e.journey})`);
   const when = new Date(first.startedAt).toISOString().slice(0, 16).replace("T", " ") + " UTC";
   const evidence = runs.map((x) => x.remoteUrl).find(Boolean) ?? `not uploaded, the files are in ${tilde(runs[0].dir)}`;
   const ticketAcs = first.acs.filter((a) => a.origin !== "proposed").sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
@@ -36,17 +38,17 @@ export function buildDraft(runs, { footer } = {}) {
     `- Date: ${when}`,
     `- Run ID: ${baseRunId(runs.map((x) => x.run.runId))}`,
     `- Environment: ${first.env.url ?? first.env.host ?? first.env.name ?? ""}`,
-    `- Project: ${first.env.project ?? ""}`,
+    ...normalizeEnv(first.env).params.map((p) => `- ${p.label}: ${p.value}`),
     `- Evidence: ${evidence}`,
-    "- Teams:", ...teamLines.map((t) => `    - ${t}`),
+    "- Journeys:", ...teamLines.map((t) => `    - ${t}`),
     "", "### Acceptance Criterias", "", ...ticketAcs.map((a) => `- ${a.id}: ${a.text}`),
     "", "### Validations", "",
-    `| AC | ${teams.join(" | ")} |`, `|---|${teams.map(() => "---|").join("")}`,
+    `| AC | ${names.join(" | ")} |`, `|---|${names.map(() => "---|").join("")}`,
     ...ticketAcs.map((a) => `| ${a.id} | ${runs.map((x) => EMOJI[status(x.run, a.id)] ?? "⚪").join(" | ")} |`),
     "", "#### Recordings",
-    ...runs.map((x) => {
+    ...runs.map((x, i) => {
       const clips = x.run.video?.path ? [x.run.video.path] : [];
-      return `- ${x.run.env.team}: ${clips.length ? clips.map((c) => (x.run.video?.link ? `[${c}](${x.run.video.link})` : tilde(join(x.dir, c)))).join(", ") : "no clip recorded"}`;
+      return `- ${names[i]}: ${clips.length ? clips.map((c) => (x.run.video?.link ? `[${c}](${x.run.video.link})` : tilde(join(x.dir, c)))).join(", ") : "no clip recorded"}`;
     }),
   ];
   const block = (title, wanted) => {
@@ -56,8 +58,9 @@ export function buildDraft(runs, { footer } = {}) {
       if (!per.length) continue;
       lines.push(`- ${a.id}`);
       for (const x of per) {
+        const who = names[runs.indexOf(x)];
         const ac = x.run.acs.find((y) => y.id === a.id);
-        lines.push(`    - ${per.length === runs.length && runs.length > 1 ? "all teams" : x.run.env.team}: ${ac.reason ?? ""}`);
+        lines.push(`    - ${per.length === runs.length && runs.length > 1 ? "all journeys" : who}: ${ac.reason ?? ""}`);
         for (const s of ac.steps ?? []) if (s.screenshot) lines.push(`        - ${s.screenshot}`);
       }
     }

@@ -27,8 +27,8 @@ test("a timestamp is mm:ss from the start of the run's one clip; the old take@mm
 
 test("markers carry run context, counts, and a pass and a question marker", () => {
   const doc = buildMarkers(load());
-  assert.equal(doc.env.team, "example-team");
-  assert.equal(doc.env.project, "example-project");
+  assert.equal(doc.env.journeyName, "Example journey");
+  assert.deepEqual(doc.env.params.map((p) => p.label), ["Team", "Project", "Locale"]);
   assert.equal(doc.ticket.key, "PJM-123");
   assert.equal(doc.counts.PASS, 1);
   assert.equal(doc.counts.NOT_RUN, 1);
@@ -50,14 +50,14 @@ test("a console error without an assertion is an error marker; a step outside th
   assert.deepEqual(m.map((x) => [x.kind, x.seconds]), [["error", 20]]);
 });
 
-test("run tags identify the generator, run, ticket, project, environment host and team", () => {
+test("run tags identify the generator, run, ticket, journey, parameters and environment host", () => {
   const t = runTags(load());
   assert.equal(t.RUNIT_GENERATOR, "runit");
   assert.equal(t.RUNIT_RUN_ID, "20261207-1432-ab12");
   assert.equal(t.RUNIT_TICKET, "PJM-123");
-  assert.equal(t.RUNIT_PROJECT, "example-project");
+  assert.equal(t.RUNIT_JOURNEY, "Example journey");
+  assert.deepEqual(JSON.parse(t.RUNIT_PARAMS)[1], { label: "Project", value: "example-project" });
   assert.equal(t.RUNIT_ENV, "localhost:3001");
-  assert.equal(t.RUNIT_TEAM, "example-team");
 });
 
 test("PNG tags are written, replaced on a second run, and the image stays intact", () => {

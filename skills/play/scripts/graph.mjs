@@ -12,6 +12,7 @@
 //   graph.mjs prune --env <url> [--days 90] [--dir <path>]
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { normalizeEnv } from "../../../lib/runs.mjs";
 import { validateRun } from "./validate-run.mjs";
 import { expand, graphDir } from "../../../lib/home.mjs";
 import { isMain } from "../../../lib/is-main.mjs";
@@ -26,10 +27,12 @@ export function appKey(url) {
   return local ? `${u.hostname}_${u.port || "80"}` : u.hostname.replace(/\d+/g, "N");
 }
 
-export function normalizeRoute(urlOrPath, projectKey) {
+// A path segment that is one of the run's parameters (the project key, a locale...) becomes ":<label>", so the routes of two runs with different values are one route.
+export function normalizeRoute(urlOrPath, params = []) {
   const path = new URL(urlOrPath, "http://x").pathname;
+  const named = new Map(params.map((p) => [String(p.value).toLowerCase(), `:${String(p.label).toLowerCase().replace(/[^a-z0-9]/g, "")}`]));
   const segs = path.split("/").filter(Boolean).map((s) => {
-    if (projectKey && s.toLowerCase() === projectKey.toLowerCase()) return ":projectKey";
+    if (named.has(s.toLowerCase())) return named.get(s.toLowerCase());
     if (UUID.test(s)) return ":id";
     UUID.lastIndex = 0;
     return /^\d+$/.test(s) ? ":n" : s;
@@ -78,7 +81,7 @@ export function saveGraph(dir, graph) {
 // Merges one validated run into the graph. Each node and edge counts once per run.
 export function learn(graph, run, now = new Date()) {
   const today = day(now);
-  const projectKey = run.env?.projectKey;
+  const params = normalizeEnv(run.env).params;
   const nodes = new Map(); // id -> node fields seen in this run
   const edges = new Map();
 
@@ -89,7 +92,7 @@ export function learn(graph, run, now = new Date()) {
     let prevRoute = null;
     for (const step of ac.steps ?? []) {
       if (!step.page) continue;
-      const route = normalizeRoute(step.page, projectKey);
+      const route = normalizeRoute(step.page, params);
       const pageId = `page:${route}`;
       addNode(pageId, { type: "page", route });
       if (prevRoute && prevRoute !== route) addEdge(`page:${prevRoute}`, "leadsTo", pageId);
