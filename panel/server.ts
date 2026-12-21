@@ -164,7 +164,7 @@ export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal 
       if (url.pathname === "/api/cassettes") return json({ cassettes: cassettes().map(cassetteView) }, 200, { "cache-control": "no-store" });
       // Which cassette fits an environment (by its host only, as the run does): one, a tie to choose from, none, or never.
       if (url.pathname === "/api/cassettes/match") {
-        const m = matchCassette(url.searchParams.get("env") ?? "", cassettes() as Parameters<typeof matchCassette>[1]);
+        const m = matchCassette(url.searchParams.get("env") ?? "", cassettes() as Parameters<typeof matchCassette>[1], url.searchParams.get("cassette") ?? "");
         return json({ kind: m.kind, cassettes: m.best.map(cassetteView) }, 200, { "cache-control": "no-store" });
       }
       if (url.pathname === "/api/settings") return settingsRoute(req, res, json);

@@ -200,3 +200,15 @@ test("inputsOf: what a cassette asks for, with a label, and a list when it has a
   assert.deepEqual(inputsOf({ errors: ["x"], header: c.header }), []);
   assert.deepEqual(inputsOf({ errors: [], header: {} }), []);
 });
+
+test("a cassette chosen up front replaces the match by host, but never lifts a forbidden host", () => {
+  const mk = (name, hosts, extra = {}, errors = []) => ({ name, origin: "user", errors, header: { match: { hosts }, ...extra } });
+  const a = mk("a", ["app.a.example.com"]), b = mk("b", ["app.b.example.com"]), bad = mk("bad", ["x.example.com"], {}, ["broken"]), shut = mk("shut", ["z.example.com"], { neverHosts: ["prod.a.example.com"] });
+  const all = [a, b, bad, shut];
+  assert.equal(matchCassette("https://app.a.example.com", all).best[0].name, "a");
+  assert.equal(matchCassette("https://app.a.example.com", all, "b").best[0].name, "b");
+  assert.equal(matchCassette("https://anything.example.org", all, "b").kind, "one");
+  assert.equal(matchCassette("https://app.a.example.com", all, "nope").kind, "unknown");
+  assert.equal(matchCassette("https://app.a.example.com", all, "bad").kind, "invalid");
+  assert.equal(matchCassette("https://prod.a.example.com", all, "a").kind, "never");
+});
