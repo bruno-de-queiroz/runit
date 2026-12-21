@@ -19,7 +19,7 @@ export const AgentAnswer = z.object({
 export type AgentAnswer = z.infer<typeof AgentAnswer>;
 
 export const AgentTask = z.object({
-  id: z.string(), type: z.string(), key: z.string().optional(), state: z.enum(["running", "finished"]), events: z.array(z.string()), answer: AgentAnswer.nullable(),
+  id: z.string(), type: z.string(), key: z.string().optional(), inputs: z.object({ key: z.string(), env: z.string(), teams: z.array(z.string()), project: z.string().optional(), locale: z.string().optional() }).optional(), state: z.enum(["running", "finished"]), events: z.array(z.string()), answer: AgentAnswer.nullable(),
 });
 export type AgentTask = z.infer<typeof AgentTask>;
 

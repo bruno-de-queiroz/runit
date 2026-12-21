@@ -118,3 +118,10 @@ test("the task view carries the ticket key only when it is a plain key", async (
   assert.equal(runner(good).key, KEY);
   assert.equal(runner({ ...good, key: "<img onerror=x>" }).key, undefined);
 });
+
+test("the task view keeps a play run's inputs, never its session or answers, so any tab can send the next turn", () => {
+  const r = createAgentRunner({ getConfig: () => config, getAdapter: () => adapter, run: () => new Promise(() => {}) });
+  const view = r.start("play", { ...good, session: SESSION, answers: [{ id: "a", answer: "b" }], since: "x" }).view;
+  assert.deepEqual(Object.keys(view.inputs).sort(), Object.keys(good).filter((k) => ["key", "env", "teams", "project", "locale"].includes(k)).sort());
+  assert.equal(JSON.stringify(view).includes(SESSION), false);
+});

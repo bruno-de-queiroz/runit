@@ -16,8 +16,6 @@ import { PlayInputs, type PlayBase } from "../components/organisms/PlayInputs";
 import { RunProgress } from "../components/organisms/RunProgress";
 
 const DRY_STEPS = STEPS.map((s) => (s.id === "publishing" ? { ...s, text: "Skipped in a dry run: nothing is uploaded, posted or reassigned." } : s));
-const baseKey = (key: string) => `runit.play.${key}`;
-const readBase = (key: string): PlayBase | null => { try { const b = JSON.parse(read(baseKey(key)) ?? "null") as PlayBase | null; return b && b.key === key ? b : null; } catch { return null; } };
 
 // "Play": run the play skill as a dry run from here, step by step. It looks like "In progress" (the phases, the criteria and their verdicts as the agent reports them),
 // and adds what a person has to do in it: start it, answer the agent's questions, confirm the criteria, log in, stop it. The server keeps the task, so a refresh returns to the same step.
@@ -44,9 +42,9 @@ export function PlayPage() {
   if (isPending) return null;
 
   const key = routeKey ?? mine?.key;
-  const base = key ? readBase(key) : null;
+  const base: PlayBase | null = mine?.inputs ?? null; // kept by the server with the task, so any tab can answer
   const go = (b: PlayBase, extra: Record<string, unknown> = {}) => start.mutate({ type: "play", params: { ...b, dryRun: true, ...extra } });
-  const begin = (b: PlayBase) => { write(baseKey(b.key), JSON.stringify(b)); go(b); if (!routeKey) void navigate({ to: "/$key/play", params: { key: b.key } }); };
+  const begin = (b: PlayBase) => { go(b); if (!routeKey) void navigate({ to: "/$key/play", params: { key: b.key } }); };
   // The next turn of the same run: the agent's session, the runner's answers, and when the run began (the marker the skill wrote).
   const resume = (answers: { id: string; answer: string }[]) => {
     if (!base || !answer?.session) return;
@@ -96,7 +94,6 @@ export function PlayPage() {
     <Notice tone="bad" title="It did not work" detail={answer.message} action={<Button onClick={() => again(mine.id)}>Start again</Button>} />
   );
   if (answer && (answer.status === "needs_input" || answer.status === "needs_login")) panel = <>{panel}<div><Button variant="text" disabled={start.isPending} onClick={over}>Start over</Button></div></>;
-  const missingBase = !!mine && !base && !running && (answer?.status === "needs_input" || answer?.status === "needs_login");
 
   return (
     <div className="mx-auto grid max-w-3xl gap-5 py-6">
@@ -104,7 +101,6 @@ export function PlayPage() {
       <Text as="h2" tone="title">Play{key ? ` ${key}` : ""}</Text>
       <Text tone="muted">{mine ? "An agent tests this ticket in the browser, one step at a time. It stops and asks when it needs you. This page updates by itself and keeps its place if you refresh." : "Start a dry run of the play skill from here. The agent reads the ticket, lists the acceptance criteria for you to confirm, then tests each team's journey in a browser."}</Text>
       {error && <Notice tone="bad" title="Could not do that" detail={error} />}
-      {missingBase && <Notice tone="wait" title="This browser lost the run's inputs" detail="Stop it and start the run again from this page." />}
       <RunProgress at={at} a={a?.key === key || !key ? a : null} known={known} steps={DRY_STEPS} criteria={!(checkpoint && a?.acs?.length)}>{panel}</RunProgress>
     </div>
   );
