@@ -10,7 +10,7 @@ import { loadLocal } from "../lib/listing.mjs";
 import { createPanel } from "../panel/server.ts";
 
 const run = readFileSync(new URL("../skills/play/references/run.example.json", import.meta.url), "utf8");
-const baseRun = () => { const b = JSON.parse(run); delete b.session; return b; }; // a run without a session is a session of its own
+const baseRun = () => { const b = JSON.parse(run); delete b.session; return b; }; // a run without a session joins the one before it when it starts within 30 minutes of its end
 // One journey of a run: its name (the team here) and the cassette's Project, as the agent writes them.
 const asTeam = (r, team, project = "p") => { r.env.journeyName = team; r.env.params = [{ label: "Team", value: team }, { label: "Project", value: project }]; return r; };
 
@@ -376,10 +376,33 @@ test("a run holds each journey + parameters combination once, whatever the order
   const runs = orderRuns([mk("2026-12-01T00:00:00Z", a), mk("2026-12-02T00:00:00Z", [...a].reverse())]);
   assert.deepEqual(runs.map((r) => r.current), [true, false]);
   const bare = orderRuns([{ runId: "1", startedAt: "2026-12-01T00:00:00Z", slug: "1", env: { journey: "A", params: [] } }, { runId: "2", startedAt: "2026-12-02T00:00:00Z", slug: "2", env: { journey: "A", params: [] } }]);
-  assert.deepEqual(bare.map((r) => r.current), [true, false]); // no journey name: the journey letter stands in
+  assert.deepEqual(bare.map((r) => r.current), [true, true]); // no journey name (an imported run): each stands alone, never replacing another role's
 });
 
 test("a malformed params entry in a run is left out instead of breaking the list", () => {
   assert.deepEqual(paramsOf({ params: [{ label: "A", value: "b" }, { label: "X", value: 3 }, null] }), [{ label: "A", value: "b" }]);
   assert.deepEqual(paramsOf(undefined), []);
+});
+
+test("runs that name no session are grouped by time: back to back is one session, a later start is another", () => {
+  const mk = (id, startedAt, finishedAt, session) => ({ runId: id, slug: id, startedAt, finishedAt, session, env: { journeyName: id, params: [] }, acs: [] });
+  const runs = orderRuns([
+    mk("a", "2026-12-16T16:22:00Z", "2026-12-16T16:23:00Z"), mk("b", "2026-12-16T16:24:00Z", "2026-12-16T16:25:00Z"),
+    mk("c", "2026-12-16T17:01:00Z", "2026-12-16T17:02:00Z"), mk("d", "2026-12-17T09:00:00Z", "2026-12-17T09:01:00Z", "S"),
+  ]);
+  assert.deepEqual(Object.fromEntries(runs.map((r) => [r.runId, r.group])), { d: "0", c: "1", b: "2", a: "2" });
+});
+
+test("a null env.cassette in a run file does not reach the panel", () => {
+  const f = { id: "f", name: "R-run.json", mimeType: "application/json" };
+  const body = { ...baseRun(), runId: "R" }; body.env.cassette = null;
+  return runsOfFolder("K-1", { id: "f" }, [f], async () => body).then(([r]) => assert.equal(r.env.cassette, undefined));
+});
+
+test("a criterion another current run covered is not left behind, across sessions too", async () => {
+  const mk = (runId, session, at, a1, a2, name) => { const r = baseRun(); Object.assign(r, { runId, session, startedAt: at }); r.env.journey = "A"; r.env.journeyName = name; r.env.params = []; r.acs = [["A1", a1], ["A2", a2]].map(([id, status]) => ({ id, text: id, status, reason: "r", steps: [] })); return r; };
+  const bodies = { f1: mk("R1", "S1", "2026-12-01T10:00:00Z", "PASS", "NOT_RUN", "Admin"), f2: mk("R2", "S2", "2026-12-05T10:00:00Z", "NOT_RUN", "FAIL", "Viewer") };
+  const files = Object.keys(bodies).map((id) => ({ id, name: `${bodies[id].runId}-run.json`, mimeType: "application/json" }));
+  const runs = await runsOfFolder("K-1", { id: "f" }, files, async (f) => bodies[f.id]);
+  assert.deepEqual(Object.fromEntries(runs.map((r) => [r.runId, r.counts.NOT_RUN])), { R1: 0, R2: 0 });
 });

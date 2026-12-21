@@ -36,7 +36,7 @@ export function validateRun(run, { ticketLink = false } = {}) {
   for (const k of ["runId", "mode", "startedAt", "runner", "harness"]) {
     if (!filled(run?.[k])) fail(k, "required string");
   }
-  if (run?.session !== undefined && !filled(run.session)) fail("session", "must be a non-empty string: the id all the journeys of one testing session share");
+  if (!filled(run?.session)) fail("session", "required: one id shared by every journey of this go (the base run id), so the dashboard groups them as one run");
   if (!MODES.includes(run?.mode)) fail("mode", `must be one of ${MODES.join(", ")}`);
   if (!filled(run?.ticket?.key)) fail("ticket.key", "required");
   if (!filled(run?.env?.url)) fail("env.url", "required");
@@ -45,7 +45,7 @@ export function validateRun(run, { ticketLink = false } = {}) {
   else params.forEach((x, i) => { if (!filled(x?.label) || !filled(x?.value) || x.label.length > 40 || x.value.length > 120 || /[\u0000-\u001f<>]/.test(x.label + x.value)) fail(`env.params[${i}]`, "needs a label (at most 40 characters) and a value (at most 120), plain text"); });
   if (Array.isArray(params) && new Set(params.map((x) => x?.label)).size !== params.length) fail("env.params", "a label appears twice");
   const str = (v) => typeof v === "string";
-  if (run?.env?.cassette != null && !(str(run.env.cassette) && CASSETTE_NAME.test(run.env.cassette))) fail("env.cassette", "must be the name of the cassette used (lowercase letters, digits and \"-\") or left out");
+  if (run?.env?.cassette !== undefined && !(str(run.env.cassette) && CASSETTE_NAME.test(run.env.cassette))) fail("env.cassette", "must be the name of the cassette used (lowercase letters, digits and \"-\") or left out");
   if (run?.ticket?.url != null && !(str(run.ticket.url) && httpsUrl(run.ticket.url))) fail("ticket.url", "must be an https link or left out");
   if (run?.ticket?.provider != null && !(str(run.ticket.provider) && PROVIDER.test(run.ticket.provider))) fail("ticket.provider", "must be a short plain name of the ticket system or left out");
   if (ticketLink) for (const k of ["url", "provider"]) if (!filled(run?.ticket?.[k])) fail(`ticket.${k}`, k === "url" ? "required: the ticket's https link, so the dashboard can link to it" : "required: what the ticket system is called (for example the product's name), so the dashboard shows its icon");
@@ -65,9 +65,9 @@ export function validateRun(run, { ticketLink = false } = {}) {
   // Every run covers one journey (the letter of its ACs' ids). Other journeys' ACs stay in the file but are not this run's to run.
   const journey = run?.env?.journey;
   if (!/^[A-Z]$/.test(journey ?? "")) fail("env.journey", "required: the one capital letter of the journey this run covers (A, B, ...)");
-  // What the letter means, in the runner's words. Optional for older runs (warnRun asks for it), but when present it is one short line.
+  // What the letter means, in the runner's words: one short line, always given (the panel groups and replaces runs by it).
   const jn = run?.env?.journeyName;
-  if (jn !== undefined && (typeof jn !== "string" || !jn.trim() || jn.length > 32 || /[\r\n\u0000-\u001f<>]/.test(jn))) fail("env.journeyName", "must be a short name in plain text (at most 32 characters, no `<` or `>`): what the journey is, in the runner's words, for example Store manager");
+  if (typeof jn !== "string" || !jn.trim() || jn.length > 32 || /[\r\n\u0000-\u001f<>]/.test(jn)) fail("env.journeyName", "required: a short name for the journey in plain text (at most 32 characters, no line breaks or <>), the way the runner would say it, for example \"Store manager\"");
   // Older runs of this ticket that this one replaces (a draft or renamed team, a first attempt): run ids, never its own.
   const rep = run?.env?.replaces;
   if (rep !== undefined && (!Array.isArray(rep) || !rep.length || rep.some((id) => !filled(id) || id === run?.runId))) fail("env.replaces", "must be a non-empty array of the run ids of older runs this run replaces (not its own id)");
@@ -132,8 +132,6 @@ export function warnRun(run) {
   const clipped = filled(run?.video?.path);
   const stamped = [...(run?.acs ?? []).flatMap((a) => a.steps ?? []), ...(run?.questions ?? [])].some((x) => filled(x.videoTimestamp));
   const out = [];
-  if (!filled(run?.env?.journeyName)) out.push(`env.journeyName is missing: add a short name for journey ${run?.env?.journey ?? ""} in the runner's words (two to four words, for example "Store manager"), so runit can use it as the journey's label`);
-  if (!filled(run?.session)) out.push("session is missing: give every journey of this go the same session (the base run id), so the dashboard groups them as one run");
   if (clipped && !stamped) out.push("a clip is recorded but no step has a videoTimestamp, so runit and the clip tags will show no markers (copy each step's `at` from the flow result, see apply-flow-times.mjs)");
   const files = fileRefs(run).map(baseName);
   // Stored data names files; a path differs per machine and per OS (runit reads the last segment, so it still works).

@@ -137,14 +137,13 @@ test("env.cassette, ticket.url and ticket.provider are checked as text", () => {
   for (const bad of [123, ["x"], "bad/name", "x".repeat(41)]) assert.ok(set((r) => { r.ticket.provider = bad; }).some((e) => e.includes("ticket.provider")), JSON.stringify(bad));
 });
 
-test("env.journeyName is a short name: optional (a missing one is a warning), and when given at most 32 characters of plain text", () => {
+test("env.journeyName is required: a short name of at most 32 characters of plain text", () => {
   const ok = load();
   ok.env.journeyName = "Store manager";
   assert.deepEqual(validateRun(ok), []);
   assert.ok(!warnRun(ok).some((w) => /journeyName/.test(w)));
   const none = load(); delete none.env.journeyName;
-  assert.deepEqual(validateRun(none), []);
-  assert.ok(warnRun(none).some((w) => /env\.journeyName is missing/.test(w)));
+  assert.ok(validateRun(none).some((e) => /env\.journeyName: required/.test(e)));
   for (const bad of ["", "x".repeat(33), "two\nlines", "<b>bold</b>", 7]) { const r = load(); r.env.journeyName = bad; assert.ok(validateRun(r).some((e) => /env\.journeyName/.test(e)), JSON.stringify(bad)); }
 });
 
@@ -164,8 +163,9 @@ test("a run read from a ticket system must carry the ticket's link and the syste
   assert.deepEqual(validateRun(run), []); // no ticket system: the criteria came from text
 });
 
-test("a run with no session warns, and stays valid", () => {
+test("a run must name its session; env.cassette is text or left out, never null", () => {
   const run = load(); delete run.session;
-  assert.match(warnRun(run).join("\n"), /session is missing/);
-  assert.deepEqual(validateRun(run), []);
+  assert.ok(validateRun(run).some((e) => /^session: required/.test(e)));
+  const n = load(); n.env.cassette = null;
+  assert.ok(validateRun(n).some((e) => e.includes("env.cassette")));
 });

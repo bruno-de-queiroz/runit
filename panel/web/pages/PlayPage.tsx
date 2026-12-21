@@ -48,7 +48,7 @@ export function PlayPage() {
   useEffect(() => { if (mine && answer && (answer.status === "done" || answer.status === "failed")) markAgentSeen(qc, mine.id); }, [mine?.id, answer?.status]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setOff(new Set()); }, [mine?.id]);
   // Once the server has the task (a start that fails keeps the form and its error), the page takes the ticket's own address.
-  useEffect(() => { if (!routeKey && mine?.key) void navigate({ to: "/$key/play", params: { key: mine.key }, replace: true }); }, [routeKey, mine?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!routeKey && mine?.key && mine.state === "running") void navigate({ to: "/$key/play", params: { key: mine.key }, search: true, replace: true }); }, [routeKey, mine?.key, mine?.state]); // eslint-disable-line react-hooks/exhaustive-deps
   if (isPending) return null;
 
   const key = routeKey ?? mine?.key;
