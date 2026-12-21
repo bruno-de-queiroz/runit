@@ -54,6 +54,8 @@ export function PlayPage() {
     setChange(false); setEdit("");
   };
 
+  // Abandon a run that is waiting for the runner: a fresh run with the same inputs (the server clears this ticket's old marker).
+  const over = () => { if (!mine) return; again(mine.id); if (base) go(base, { restart: true }); };
   const running = mine?.state === "running";
   const phaseAt = a ? STEPS.findIndex((s) => s.id === a.phase) : -1;
   const questionAt = answer?.status === "needs_input" && answer.step ? STEPS.findIndex((s) => s.id === answer.step) : -1;
@@ -100,6 +102,7 @@ export function PlayPage() {
   else panel = (
     <Notice tone="bad" title="It did not work" detail={answer.message} action={<Button onClick={() => again(mine.id)}>Start again</Button>} />
   );
+  if (answer && (answer.status === "needs_input" || answer.status === "needs_login")) panel = <>{panel}<div><Button variant="text" disabled={start.isPending} onClick={over}>Start over</Button></div></>;
   const missingBase = !!mine && !base && !running && (answer?.status === "needs_input" || answer?.status === "needs_login");
 
   return (

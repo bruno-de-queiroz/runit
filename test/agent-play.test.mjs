@@ -44,7 +44,7 @@ test("a new play run is refused while another run holds the active marker; a res
 test("the first turn's prompt holds only the validated inputs, quoted as data, and the rules a headless run needs", async () => {
   let req;
   await runTask("play", { ...good, project: "Checkout", answers: [{ id: "team-admin", answer: "can edit" }] }, { config, adapter, mirror: mirrorWith(), active: idle, execute: async (r) => { req = r; return { status: "failed", message: "x" }; } });
-  assert.match(req.prompt, /--dry-run/); assert.match(req.prompt, /Nobody can answer inside this run/); assert.match(req.prompt, /"run-criteria"/);
+  assert.match(req.prompt, /The tool to use is the MCP server "tix"/); assert.match(req.prompt, /Read the ticket only with that tool/); assert.match(req.prompt, /--dry-run/); assert.match(req.prompt, /Nobody can answer inside this run/); assert.match(req.prompt, /"run-criteria"/);
   assert.match(req.prompt, new RegExp(`ticket "${KEY}"`)); assert.match(req.prompt, /teams \["Admin","Viewer"\]/); assert.match(req.prompt, /project "Checkout"/); assert.match(req.prompt, /team-admin: "can edit"/);
   assert.equal(req.budgetUsd, 5); assert.equal(req.model, "haiku"); assert.equal(req.timeoutMs, 3_600_000); assert.deepEqual(req.tool, { kind: "mcp", name: "tix" });
 });
@@ -90,6 +90,28 @@ test("a finished play run is believed only through the run files it saved since 
   // questions, logins and failures pass through untouched, session included
   const q = { status: "needs_input", message: "m", step: "setup", session: SESSION, questions: [{ id: "a", text: "t" }] };
   assert.deepEqual(await runTask("play", good, { config, adapter, mirror: mirrorWith(), active: idle, execute: async () => q }), q);
+});
+
+test("a failed or stopped play run takes its own marker away, and only its own", async () => {
+  let cleared = 0;
+  const fail = async () => ({ status: "failed", message: "stopped" });
+  await runTask("play", good, { config, adapter, mirror: mirrorWith(), active: () => null, execute: fail, clear: () => { cleared++; } });
+  assert.equal(cleared, 0);
+  await runTask("play", { ...good, session: SESSION }, { config, adapter, mirror: mirrorWith(), active: () => ({ key: "OTHER-1" }), execute: fail, clear: () => { cleared++; } });
+  assert.equal(cleared, 0);
+  await runTask("play", { ...good, session: SESSION }, { config, adapter, mirror: mirrorWith(), active: () => ({ key: KEY }), execute: fail, clear: () => { cleared++; } });
+  assert.equal(cleared, 1);
+});
+
+test("a restart clears an abandoned marker of the same ticket only, and only for a new run", async () => {
+  let cleared = 0, marker = { key: KEY, phase: "extract" };
+  const opts = { config, adapter, mirror: mirrorWith(), active: () => marker, execute: async () => ({ status: "needs_input", message: "m", questions: [{ id: "a", text: "t" }] }), clear: () => { cleared++; marker = null; } };
+  assert.equal((await runTask("play", { ...good, restart: true, session: SESSION }, opts)).status, "failed");
+  assert.equal(cleared, 0);
+  marker = { key: "OTHER-1", phase: "testing" };
+  assert.match((await runTask("play", { ...good, restart: true }, opts)).message, /already in progress/); assert.equal(cleared, 0);
+  marker = { key: KEY, phase: "extract" };
+  assert.equal((await runTask("play", { ...good, restart: true }, opts)).status, "needs_input"); assert.equal(cleared, 1);
 });
 
 test("the task view carries the ticket key only when it is a plain key", async () => {
