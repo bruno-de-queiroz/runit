@@ -34,6 +34,8 @@ export function PlayPage() {
   // A finished run stays here until the runner says "again" (kept in this browser, so a refresh shows the result again).
   const [dismissed, setDismissed] = useState(() => read("runit.playDismissed"));
   const mine: AgentTask | null = t?.type === "play" && (!routeKey || t.key === routeKey) && t.id !== dismissed ? t : null;
+  // Another tab said "again" for a run: this one lets it go too.
+  useEffect(() => { const on = (e: StorageEvent) => { if (e.key === "runit.playDismissed") setDismissed(e.newValue); }; window.addEventListener("storage", on); return () => window.removeEventListener("storage", on); }, []);
   const again = (id: string) => { write("runit.playDismissed", id); setDismissed(id); stop.reset(); start.reset(); };
   const answer = mine?.state === "finished" ? mine.answer : null;
   const [change, setChange] = useState(false);

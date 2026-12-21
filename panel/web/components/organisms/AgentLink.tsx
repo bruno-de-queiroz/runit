@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAgentStop } from "../../lib/agentActions";
-import { AGENT_SEEN_KEY, agentQuery, agentSeenQuery, agentWatchedQuery, markAgentSeen } from "../../lib/queries";
+import { AGENT_SEEN_KEY, agentChanged, agentQuery, agentSeenQuery, agentWatchedQuery, markAgentSeen } from "../../lib/queries";
 import { useToast } from "../../lib/toast";
 import { Pill } from "../atoms/Pill";
 import { Button } from "../atoms/Button";
@@ -30,7 +30,8 @@ export function AgentLink() {
   useEffect(() => {
     const onStorage = (e: StorageEvent) => { if (e.key === AGENT_SEEN_KEY) { qc.setQueryData(agentSeenQuery.queryKey, e.newValue); void qc.invalidateQueries({ queryKey: ["agent"] }); } };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    const unlisten = agentChanged.listen(() => { void qc.invalidateQueries({ queryKey: ["agent"] }); }); // another tab started, answered or stopped a task
+    return () => { window.removeEventListener("storage", onStorage); unlisten(); };
   }, [qc]);
   const was = useRef(false);
   useEffect(() => { if (was.current && !running) { void qc.invalidateQueries({ queryKey: ["runs"] }); } was.current = running; }, [running]); // eslint-disable-line react-hooks/exhaustive-deps

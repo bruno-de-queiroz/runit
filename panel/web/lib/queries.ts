@@ -5,12 +5,20 @@ import { Active, AgentTask, Settings } from "./types";
 export const settingsQuery = queryOptions({ queryKey: ["settings"], queryFn: async () => Settings.parse((await api<{ settings: unknown }>("/api/settings")).settings) });
 export const activeQuery = queryOptions({ queryKey: ["active"], refetchInterval: 5000, queryFn: async () => Active.parse((await api<{ active: unknown }>("/api/active")).active) });
 
-// The background agent's one task (the server keeps it): read once, then every second while it runs or has no answer yet.
+// The background agent's one task (the server keeps it): every second while it runs or has no answer yet, every few seconds otherwise, so a tab
+// that was not the one to start, answer or stop a task still sees the new state (the tabs also tell each other at once, see agentChanged).
 export const agentQuery = queryOptions({
   queryKey: ["agent"],
   queryFn: async () => AgentTask.nullable().parse((await api<{ task: unknown }>("/api/agent")).task),
-  refetchInterval: (q) => (q.state.data && (q.state.data.state === "running" || !q.state.data.answer) ? 1000 : false),
+  refetchInterval: (q) => (q.state.data && (q.state.data.state === "running" || !q.state.data.answer) ? 1000 : 5000),
 });
+
+// Tabs of the dashboard tell each other when a task was started or stopped, so none waits for its next poll.
+const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("runit-agent");
+export const agentChanged = {
+  announce: () => { try { channel?.postMessage("changed"); } catch { /* closed */ } },
+  listen: (onChange: () => void) => { channel?.addEventListener("message", onChange); return () => channel?.removeEventListener("message", onChange); },
+};
 
 // The last agent task whose outcome the runner has seen (kept in this browser), so a finished task is reported once (shared by the browser's tabs: a tab hears the others through the storage event).
 import { read, write } from "./stored";
