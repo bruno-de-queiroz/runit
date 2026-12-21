@@ -19,6 +19,8 @@ export function Button({ variant = "default", icon, className, ...rest }: Common
   return <SdkButton className={cx(BASE, BUTTON_VARIANTS[variant], icon ? "w-9 shrink-0" : "px-4", className)} {...rest} />;
 }
 
+export const buttonClass = (variant: ButtonVariant = "default") => cx(BASE, BUTTON_VARIANTS[variant], "px-4", "hover:no-underline");
+
 export function LinkButton({ variant = "default", icon, className, ...rest }: Common & ComponentProps<"a">) {
   return <a className={cx(BASE, BUTTON_VARIANTS[variant], icon ? "w-9 shrink-0" : "px-4", "hover:no-underline", className)} {...rest} />;
 }

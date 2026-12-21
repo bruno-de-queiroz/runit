@@ -1,10 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { useAgentStart, useAgentStop, type TaskRequest } from "./agentActions";
 import { agentQuery, agentWatchedQuery, markAgentSeen } from "./queries";
-import { AgentTask } from "./types";
 
-export type TaskRequest = { type: "import" | "restore" | "summary" | "write-summary"; params: Record<string, unknown> };
+export type { TaskRequest };
 
 // Start one agent task, follow it once a second until it has an answer, stop it. The server keeps the task; this only reads it.
 // A dialog follows one task by its id: the one it started, or one still running when it was opened (it is then followed to its end).
@@ -17,11 +16,8 @@ export function useAgentTask(open: boolean, onDone?: () => void) {
   // Only an open dialog picks up a running task; a closed one (still mounted) must not claim its outcome.
   useEffect(() => { if (open && running && follow === null) setFollow(running); }, [open, running, follow]);
   useEffect(() => { if (!open || !follow) return; qc.setQueryData(agentWatchedQuery.queryKey, follow); return () => { qc.setQueryData(agentWatchedQuery.queryKey, null); }; }, [open, follow]); // eslint-disable-line react-hooks/exhaustive-deps
-  const start = useMutation({
-    mutationFn: (req: TaskRequest) => api<{ task: unknown }>("/api/agent", { method: "POST", body: { ...req, confirm: true } }),
-    onSuccess: (t) => { const task = AgentTask.parse(t.task); setFollow(task.id); qc.setQueryData(["agent"], task); },
-  });
-  const stop = useMutation({ mutationFn: (id: string) => api(`/api/agent/${id}`, { method: "DELETE" }), onSuccess: () => qc.invalidateQueries({ queryKey: ["agent"] }) });
+  const start = useAgentStart((t) => setFollow(t.id));
+  const stop = useAgentStop();
   const task = !start.isPending && read.data && read.data.id === follow ? read.data : null;
   const done = task?.state === "finished" && task.answer?.status === "done";
   // A dialog shows its own task's outcome, so the header does not report it again.

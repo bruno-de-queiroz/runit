@@ -8,10 +8,11 @@ import { RunningPage } from "./pages/RunningPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { TicketPage } from "./pages/TicketPage";
 import { LocalPage } from "./pages/LocalPage";
+import { PlayPage } from "./pages/PlayPage";
 import { DropZone } from "./components/organisms/DropZone";
 import { NotFound, RouteError } from "./components/organisms/RouteFallbacks";
 
-// Path routes: /  /running  /settings  /local  /KEY  /KEY/RUN-ID. The list's filters live in the query part. The server answers every such path with the same page.
+// Path routes: /  /running  /play  /settings  /local  /KEY  /KEY/play  /KEY/RUN-ID. The list's filters live in the query part. The server answers every such path with the same page.
 // Every page uses the full width. The detail pages go edge to edge under the header (their side panel is full height); the others have a 24px margin.
 function Layout() {
   const wide = useRouterState({ select: (s) => s.matches.some((m) => m.routeId === "/$key" || m.routeId === "/$key/$run" || m.routeId === "/local") });
@@ -22,8 +23,10 @@ const list = createRoute({ getParentRoute: () => root, path: "/", validateSearch
 const running = createRoute({ getParentRoute: () => root, path: "/running", component: RunningPage });
 const settings = createRoute({ getParentRoute: () => root, path: "/settings", component: SettingsPage });
 const local = createRoute({ getParentRoute: () => root, path: "/local", component: LocalPage });
+const play = createRoute({ getParentRoute: () => root, path: "/play", component: PlayPage });
+const ticketPlay = createRoute({ getParentRoute: () => root, path: "/$key/play", component: PlayPage });
 const ticket = createRoute({ getParentRoute: () => root, path: "/$key", component: TicketPage });
 const ticketRun = createRoute({ getParentRoute: () => root, path: "/$key/$run", component: TicketPage });
 
-export const router = createRouter({ routeTree: root.addChildren([list, running, settings, local, ticket, ticketRun]), defaultNotFoundComponent: NotFound, defaultErrorComponent: RouteError });
+export const router = createRouter({ routeTree: root.addChildren([list, running, settings, local, play, ticketPlay, ticket, ticketRun]), defaultNotFoundComponent: NotFound, defaultErrorComponent: RouteError });
 declare module "@tanstack/react-router" { interface Register { router: typeof router } }

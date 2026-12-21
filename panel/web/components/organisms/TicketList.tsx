@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
-import { Button } from "../atoms/Button";
+import { Button, buttonClass } from "../atoms/Button";
 import { Text } from "../atoms/Text";
 import { EmptyState } from "../molecules/EmptyState";
 import { FilterBar } from "../molecules/FilterBar";
@@ -39,7 +39,7 @@ export function TicketList({ search, bulk }: { search: ListSearch; bulk: (picked
 
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3"><Text as="h2" tone="title">Tickets</Text><div className="flex items-center gap-3"><Button variant="primary" title="Bring a ticket's runs onto this machine from a link" onClick={() => setImporting(true)}>Import</Button></div></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><Text as="h2" tone="title">Tickets</Text><div className="flex items-center gap-3"><Link to="/play" className={buttonClass()} title="Run the play skill on a ticket, step by step (a dry run)">Play</Link><Button variant="primary" title="Bring a ticket's runs onto this machine from a link" onClick={() => setImporting(true)}>Import</Button></div></div>
       <AgentDialog open={importing} onClose={() => setImporting(false)} title="Import runs" label="Import" askLink request={(link) => (/^https:\/\/\S+$/.test(link) ? { type: "import", params: { link } } : null)}
         description="Paste the link to the ticket's runs. An agent on this machine fetches the run files with the tools you already allow. runit then brings in the verdicts, criteria and clip names, and links the clips and screenshots to where they are held." />
       <FilterBar tab={tab} counts={counts} onTab={(t) => set({ tab: t === "all" ? undefined : t })} filters={filters} options={options} onFilter={(k, v) => set({ [k]: v })}
