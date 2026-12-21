@@ -59,18 +59,18 @@ const json = <T,>(x: string | undefined, d: T): T => { try { return x ? JSON.par
 
 // The dropped clip as a one-run ticket. Only a clip stamped by runit is accepted. The clip is played from the file in the browser (an object URL).
 export function ticketFromTags(t: Record<string, string>, file: File): Ticket {
-  if (t.UAT_GENERATOR !== "runit") throw new Error("This clip has no runit tags. Only clips recorded by the UAT agent (and stamped by tag-media) can be opened.");
-  const markers = json<Run["markers"]>(t.UAT_MARKERS, []), counts = json<Run["counts"]>(t.UAT_COUNTS, {});
-  const acs = json<Run["acs"] | null>(t.UAT_ACS, null)?.map((a) => ({ ...a, shots: [] }))
+  if (t.RUNIT_GENERATOR !== "runit") throw new Error("This clip has no runit tags. Only clips recorded by runit (and stamped by tag-media) can be opened.");
+  const markers = json<Run["markers"]>(t.RUNIT_MARKERS, []), counts = json<Run["counts"]>(t.RUNIT_COUNTS, {});
+  const acs = json<Run["acs"] | null>(t.RUNIT_ACS, null)?.map((a) => ({ ...a, shots: [] }))
     ?? [...new Map(markers.filter((m) => m.ac).map((m) => [m.ac, m])).values()].map((m) => ({ id: m.ac ?? "", text: "", status: m.acStatus ?? "NOT_RUN", reason: "", sourceQuote: "", steps: 0, shots: [] }));
-  const questions = json<Run["questions"] | null>(t.UAT_QUESTIONS, null)?.map((q) => ({ severity: q.severity, text: q.text, ac: q.ac, screenshot: null }))
+  const questions = json<Run["questions"] | null>(t.RUNIT_QUESTIONS, null)?.map((q) => ({ severity: q.severity, text: q.text, ac: q.ac, screenshot: null }))
     ?? markers.filter((m) => m.kind === "question").map((m) => ({ severity: undefined, text: m.label ?? "", ac: m.ac ?? null, screenshot: null }));
-  const key = t.UAT_TICKET || "Clip";
+  const key = t.RUNIT_TICKET || "Clip";
   const run: Run = {
-    id: "local", key, slug: "", runId: t.UAT_RUN_ID ?? "", group: "local", current: true,
-    ticket: { key: t.UAT_TICKET, title: t.UAT_TICKET_TITLE, url: t.UAT_TICKET_URL },
-    env: { team: t.UAT_TEAM, projectKey: t.UAT_PROJECT, locale: t.UAT_LOCALE, host: t.UAT_ENV ?? "" },
-    mode: t.UAT_MODE, runner: t.UAT_RUNNER, startedAt: t.UAT_STARTED, effort: json<Run["effort"]>(t.UAT_EFFORT, null), counts, markers, shots: {}, acs, questions,
+    id: "local", key, slug: "", runId: t.RUNIT_RUN_ID ?? "", group: "local", current: true,
+    ticket: { key: t.RUNIT_TICKET, title: t.RUNIT_TICKET_TITLE, url: t.RUNIT_TICKET_URL },
+    env: { team: t.RUNIT_TEAM, projectKey: t.RUNIT_PROJECT, locale: t.RUNIT_LOCALE, host: t.RUNIT_ENV ?? "" },
+    mode: t.RUNIT_MODE, runner: t.RUNIT_RUNNER, startedAt: t.RUNIT_STARTED, effort: json<Run["effort"]>(t.RUNIT_EFFORT, null), counts, markers, shots: {}, acs, questions,
     clips: [{ id: "local", url: URL.createObjectURL(file), name: file.name }],
   };
   return { key, localPath: "", runs: [run] };

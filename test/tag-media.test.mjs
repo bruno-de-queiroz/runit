@@ -52,19 +52,19 @@ test("a console error without an assertion is an error marker; a step outside th
 
 test("run tags identify the generator, run, ticket, project, environment host and team", () => {
   const t = runTags(load());
-  assert.equal(t.UAT_GENERATOR, "runit");
-  assert.equal(t.UAT_RUN_ID, "20261207-1432-ab12");
-  assert.equal(t.UAT_TICKET, "PJM-123");
-  assert.equal(t.UAT_PROJECT, "example-project");
-  assert.equal(t.UAT_ENV, "localhost:3001");
-  assert.equal(t.UAT_TEAM, "example-team");
+  assert.equal(t.RUNIT_GENERATOR, "runit");
+  assert.equal(t.RUNIT_RUN_ID, "20261207-1432-ab12");
+  assert.equal(t.RUNIT_TICKET, "PJM-123");
+  assert.equal(t.RUNIT_PROJECT, "example-project");
+  assert.equal(t.RUNIT_ENV, "localhost:3001");
+  assert.equal(t.RUNIT_TEAM, "example-team");
 });
 
 test("PNG tags are written, replaced on a second run, and the image stays intact", () => {
-  const a = tagPng(png(), { UAT_RUN_ID: "r1", UAT_CLIP: "t.webm" });
-  assert.deepEqual(readPngTags(a), { UAT_RUN_ID: "r1", UAT_CLIP: "t.webm" });
-  const b = tagPng(a, { UAT_RUN_ID: "r2" });
-  assert.deepEqual(readPngTags(b), { UAT_RUN_ID: "r2" });
+  const a = tagPng(png(), { RUNIT_RUN_ID: "r1", RUNIT_CLIP: "t.webm" });
+  assert.deepEqual(readPngTags(a), { RUNIT_RUN_ID: "r1", RUNIT_CLIP: "t.webm" });
+  const b = tagPng(a, { RUNIT_RUN_ID: "r2" });
+  assert.deepEqual(readPngTags(b), { RUNIT_RUN_ID: "r2" });
   assert.ok(b.includes(Buffer.from("IDAT")) && b.subarray(-12).includes(Buffer.from("IEND")));
   assert.throws(() => tagPng(Buffer.from("nope"), {}), /not a PNG/);
 });
@@ -80,11 +80,11 @@ test("webm: remuxes without re-encoding, tries the next ffmpeg, replaces the fil
     writeFileSync(args.at(-1), "new");
     return { status: 0 };
   };
-  assert.deepEqual(tagWebm(f, { UAT_RUN_ID: "r1" }, { binaries: ["bad", "good"], run }), { ok: true });
+  assert.deepEqual(tagWebm(f, { RUNIT_RUN_ID: "r1" }, { binaries: ["bad", "good"], run }), { ok: true });
   assert.equal(readFileSync(f, "utf8"), "new");
   const a = calls[1][1];
   assert.deepEqual(a.slice(a.indexOf("-c"), a.indexOf("-c") + 2), ["-c", "copy"]);
-  assert.ok(a.includes("UAT_RUN_ID=r1"));
+  assert.ok(a.includes("RUNIT_RUN_ID=r1"));
   assert.equal(existsSync(join(dir, "t.tagged.webm")), false);
   assert.match(tagWebm(f, {}, { binaries: ["bad"], run }).problem, /no vp9/);
   assert.equal(readFileSync(f, "utf8"), "new");
@@ -107,8 +107,8 @@ test("tagRun tags the clip and the screenshot, which points at its clip; invalid
   assert.deepEqual(ok.warnings, []);
   assert.ok(ok.screenshots.includes("20261207-1432-ab12-Q1.png"));
   const tags = readPngTags(readFileSync(join(dir, "20261207-1432-ab12-Q1.png")));
-  assert.equal(tags.UAT_RUN_ID, run.runId);
-  assert.equal(tags.UAT_AT, "00:14");
+  assert.equal(tags.RUNIT_RUN_ID, run.runId);
+  assert.equal(tags.RUNIT_AT, "00:14");
   writeFileSync(join(dir, "bad.json"), "{}");
   assert.equal(tagRun(join(dir, "bad.json")).ok, false);
 });
@@ -130,16 +130,16 @@ test("appendTags: stamps a clip ffmpeg cannot remux, keeping the Segment size co
   const void_ = Buffer.from([0xec, 0x84, 0, 0, 0, 0]);
   const segSize = Buffer.alloc(8); segSize.writeBigUInt64BE(BigInt(void_.length) | (1n << 56n));
   writeFileSync(f, Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x80]), Buffer.from([0x18, 0x53, 0x80, 0x67]), segSize, void_]));
-  assert.deepEqual(appendTags(f, { UAT_GENERATOR: "runit", UAT_TICKET: "SC-1" }), { ok: true, via: "appended" });
+  assert.deepEqual(appendTags(f, { RUNIT_GENERATOR: "runit", RUNIT_TICKET: "SC-1" }), { ok: true, via: "appended" });
   const b = readFileSync(f);
   assert.equal(b.readBigUInt64BE(9) & ((1n << 56n) - 1n), BigInt(b.length - 17), "Segment size covers the appended Tags");
-  assert.ok(b.includes("UAT_TICKET") && b.includes("SC-1"));
+  assert.ok(b.includes("RUNIT_TICKET") && b.includes("SC-1"));
   writeFileSync(f, "not matroska at all, just text, padded to be long enough to read a header from");
   assert.equal(appendTags(f, {}).ok, false);
 });
 
 test("a clip carries its own model and tokens when the run has them", async () => {
   const { clipDetails } = await import("../skills/play/scripts/tag-media.mjs");
-  assert.equal(JSON.parse(clipDetails({ effort: { model: "m", calls: 1 } }).UAT_EFFORT).model, "m");
-  assert.equal("UAT_EFFORT" in clipDetails({}), false);
+  assert.equal(JSON.parse(clipDetails({ effort: { model: "m", calls: 1 } }).RUNIT_EFFORT).model, "m");
+  assert.equal("RUNIT_EFFORT" in clipDetails({}), false);
 });

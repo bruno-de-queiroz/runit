@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Stamps a run's evidence files with who made them, so a file is self-describing wherever it travels:
-//   clip (.webm)  Matroska tags: UAT_GENERATOR=runit, run id, ticket, project, environment, team, locale, mode,
-//                 status counts and UAT_MARKERS (one entry per check, error and question, with its clip time).
-//   screenshot    PNG tEXt chunks with the same identity plus UAT_CLIP (the clip it belongs to) and UAT_AT (when).
+//   clip (.webm)  Matroska tags: RUNIT_GENERATOR=runit, run id, ticket, project, environment, team, locale, mode,
+//                 status counts and RUNIT_MARKERS (one entry per check, error and question, with its clip time).
+//   screenshot    PNG tEXt chunks with the same identity plus RUNIT_CLIP (the clip it belongs to) and RUNIT_AT (when).
 // Everything comes from the validated run.json, so tags never disagree with a verdict. Re-running replaces the tags.
 // Usage: tag-media.mjs <run.json>   (clip and screenshot paths in run.json are relative to the run.json folder)
 //
@@ -74,9 +74,9 @@ export function buildMarkers(run) {
 // opened on its own in runit shows more than bare ids. Kept out of the PNG tags: only the clip carries them.
 export function clipDetails(run) {
   return {
-    ...(run.effort ? { UAT_EFFORT: JSON.stringify(run.effort) } : {}), // model and tokens of this clip's rehearsal and recording (effort.mjs --into)
-    UAT_ACS: JSON.stringify((run.acs ?? []).map((a) => ({ id: a.id, text: a.text ?? a.title ?? "", status: a.status, reason: a.reason ?? "", sourceQuote: a.sourceQuote ?? "", steps: (a.steps ?? []).length }))),
-    UAT_QUESTIONS: JSON.stringify((run.questions ?? []).map((q) => ({ id: q.id, severity: q.severity, text: q.text, ac: q.relatedAc ?? null, at: q.videoTimestamp ?? null }))),
+    ...(run.effort ? { RUNIT_EFFORT: JSON.stringify(run.effort) } : {}), // model and tokens of this clip's rehearsal and recording (effort.mjs --into)
+    RUNIT_ACS: JSON.stringify((run.acs ?? []).map((a) => ({ id: a.id, text: a.text ?? a.title ?? "", status: a.status, reason: a.reason ?? "", sourceQuote: a.sourceQuote ?? "", steps: (a.steps ?? []).length }))),
+    RUNIT_QUESTIONS: JSON.stringify((run.questions ?? []).map((q) => ({ id: q.id, severity: q.severity, text: q.text, ac: q.relatedAc ?? null, at: q.videoTimestamp ?? null }))),
   };
 }
 
@@ -84,23 +84,23 @@ export function runTags(run, doc = buildMarkers(run)) {
   const e = run.env ?? {};
   const host = (() => { try { return new URL(e.url).host; } catch { return e.url ?? ""; } })();
   return {
-    UAT_GENERATOR: "runit",
-    UAT_RUN_ID: run.runId,
-    UAT_TICKET: run.ticket?.key ?? "",
-    UAT_TICKET_URL: run.ticket?.url ?? "",
-    UAT_TICKET_TITLE: run.ticket?.title ?? "",
-    UAT_RUNNER: run.runner ?? "",
-    UAT_PROJECT: e.projectKey ?? e.project ?? "",
-    UAT_ENV: host,
-    UAT_TEAM: e.team ?? "",
-    UAT_LOCALE: e.locale ?? "",
-    UAT_MODE: run.mode ?? "",
-    UAT_STARTED: run.startedAt ?? "",
-    UAT_COUNTS: JSON.stringify(doc.counts),
+    RUNIT_GENERATOR: "runit",
+    RUNIT_RUN_ID: run.runId,
+    RUNIT_TICKET: run.ticket?.key ?? "",
+    RUNIT_TICKET_URL: run.ticket?.url ?? "",
+    RUNIT_TICKET_TITLE: run.ticket?.title ?? "",
+    RUNIT_RUNNER: run.runner ?? "",
+    RUNIT_PROJECT: e.projectKey ?? e.project ?? "",
+    RUNIT_ENV: host,
+    RUNIT_TEAM: e.team ?? "",
+    RUNIT_LOCALE: e.locale ?? "",
+    RUNIT_MODE: run.mode ?? "",
+    RUNIT_STARTED: run.startedAt ?? "",
+    RUNIT_COUNTS: JSON.stringify(doc.counts),
   };
 }
 
-// PNG: insert tEXt chunks right after IHDR, dropping any UAT_ chunk from an earlier run of this script.
+// PNG: insert tEXt chunks right after IHDR, dropping any RUNIT_ chunk from an earlier run of this script.
 const chunk = (type, data) => {
   const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
   const out = Buffer.alloc(body.length + 8);
@@ -116,7 +116,7 @@ export function tagPng(buf, tags) {
     const len = buf.readUInt32BE(o);
     const type = buf.toString("latin1", o + 4, o + 8);
     const whole = buf.subarray(o, o + 12 + len);
-    if (!(type === "tEXt" && whole.toString("latin1", 8, 12) === "UAT_")) kept.push(whole);
+    if (!(type === "tEXt" && whole.toString("latin1", 8, 14) === "RUNIT_")) kept.push(whole);
     o += 12 + len;
   }
   const text = Object.entries(tags).map(([k, v]) => chunk("tEXt", Buffer.from(`${k}\0${String(v).replace(/[^\x20-\x7e]/g, "?")}`, "latin1")));
@@ -127,7 +127,7 @@ export function readPngTags(buf) {
   for (let o = 8; o < buf.length; o += 12 + buf.readUInt32BE(o)) {
     if (buf.toString("latin1", o + 4, o + 8) === "tEXt") {
       const [k, v] = buf.toString("latin1", o + 8, o + 8 + buf.readUInt32BE(o)).split("\0");
-      if (k.startsWith("UAT_")) tags[k] = v;
+      if (k.startsWith("RUNIT_")) tags[k] = v;
     }
   }
   return tags;
@@ -197,7 +197,7 @@ export function tagRun(runFile, { binaries } = {}) {
   if (clip) {
     if (!existsSync(clip)) done.missing.push(run.video.path);
     else {
-      const r = tagWebm(clip, { ...base, ...clipDetails(run), UAT_MARKERS: JSON.stringify(doc.markers) }, { binaries });
+      const r = tagWebm(clip, { ...base, ...clipDetails(run), RUNIT_MARKERS: JSON.stringify(doc.markers) }, { binaries });
       if (!r.ok) return r;
       done.clip = basename(clip);
     }
@@ -208,7 +208,7 @@ export function tagRun(runFile, { binaries } = {}) {
   for (const [name, m] of shots) {
     const p = resolve(dir, name);
     if (!existsSync(p)) { done.missing.push(name); continue; }
-    const tags = { ...base, UAT_AC: m.ac ?? "", UAT_CLIP: done.clip ?? (clip ? basename(clip) : ""), UAT_AT: m.at ?? m.videoTimestamp ?? "" };
+    const tags = { ...base, RUNIT_AC: m.ac ?? "", RUNIT_CLIP: done.clip ?? (clip ? basename(clip) : ""), RUNIT_AT: m.at ?? m.videoTimestamp ?? "" };
     writeFileSync(p, tagPng(readFileSync(p), tags));
     done.screenshots.push(name);
   }
