@@ -9,10 +9,12 @@ import { Section } from "../molecules/Section";
 
 // The side of the detail page: the criteria (grouped by journey when the run has journeys), the open questions, and any screenshot that belongs to neither.
 export function CriteriaPanel({ run, inRun }: { run: Run; inRun: Run[] }) {
-  const own = run.env.journey, grouped = !!own && run.acs.some(journeyOf);
+  // A journey gets a block when this run or a run of its session covers it; ids that only an older session knew are not shown as blocks.
+  const shown = run.acs.filter((a) => !a.na || inRun.some((x) => x.env.journey === journeyOf(a)));
+  const own = run.env.journey, grouped = !!own && new Set(shown.map((a) => journeyOf(a) ?? "?")).size > 1; // one journey needs no heading
   const used = new Set([...run.acs.flatMap((a) => a.shots), ...run.questions.map((q) => q.screenshot)]);
   const other = Object.keys(run.shots).filter((n) => !used.has(n));
-  const names = grouped ? [...new Set(run.acs.map((a) => journeyOf(a) ?? "?"))] : [];
+  const names = grouped ? [...new Set(shown.map((a) => journeyOf(a) ?? "?"))] : [];
   // The blocks keep their order; the one for this team's journey is open and scrolled into view.
   const mineRef = useRef<HTMLDivElement>(null);
   // Room under the last block, so the team's journey can always reach the top of the panel. The scroll waits for that room to be drawn.
@@ -30,7 +32,7 @@ export function CriteriaPanel({ run, inRun }: { run: Run; inRun: Run[] }) {
     <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-6">
       <Section title="Criteria" count={run.acs.filter((a) => !a.na).length}>
         {!run.acs.length ? <Text tone="muted">No criteria in this run.</Text>
-          : !grouped ? <div className="grid gap-1">{run.acs.map((a) => <Criterion key={a.id} run={run} ac={a} />)}</div>
+          : !grouped ? <div className="grid gap-1">{shown.map((a) => <Criterion key={a.id} run={run} ac={a} />)}</div>
           : names.map((n) => {
             const list = run.acs.filter((a) => (journeyOf(a) ?? "?") === n), mine = n === own, of = inRun.filter((x) => x.env.journey === n), name = of.find((x) => x.env.journeyName)?.env.journeyName, teams = [...new Set(of.map(paramsLine))].join(", ");
             return (

@@ -32,13 +32,13 @@ export function RunDetail({ ticket, runId, local }: { ticket: Ticket; runId?: st
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Text as="h2" tone="title" className="min-w-0 flex-1 basis-72 [overflow-wrap:anywhere]"><span className="mr-3 font-mono text-mute">{run.ticket?.key ?? ticket.key}</span>{run.ticket?.title}</Text>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="w-80 max-w-full"><Select label="Run" value={runs.find((g) => g[0]?.group === run.group)?.[0]?.id ?? run.id} options={runs.map((g, i) => ({ value: g[0]?.id ?? "", label: label(g, i) }))} onChange={go} disabled={runs.length < 2} /></div>
+          {runs.length > 1 && <div className="w-80 max-w-full"><Select label="Run" value={runs.find((g) => g[0]?.group === run.group)?.[0]?.id ?? run.id} options={runs.map((g, i) => ({ value: g[0]?.id ?? "", label: label(g, i) }))} onChange={go} /></div>}
           {!local && <PublishState runs={inRun} />}
           <LinkIcons ticket={run.ticket} remote={remote} />
           {!local && <RunActions ticket={ticket} run={run} inRun={inRun} />}
         </div>
       </div>
-      <JourneyTabs runs={inRun} run={run} onPick={go} />
+      {inRun.length > 1 && <JourneyTabs runs={inRun} run={run} onPick={go} />}
       </div>
       <SideRail label="Criteria and questions" top={<TakeSelect runs={inRun} run={run} onPick={go} />} main={
         <div className="grid gap-5 px-6 pb-6">
