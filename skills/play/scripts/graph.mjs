@@ -27,10 +27,12 @@ export function appKey(url) {
   return local ? `${u.hostname}_${u.port || "80"}` : u.hostname.replace(/\d+/g, "N");
 }
 
-// A path segment that is one of the run's parameters (the project key, a locale...) becomes ":<label>", so the routes of two runs with different values are one route.
+// A path segment that is one of the run's parameters (a project key, a locale...) becomes ":<label>", so the routes of two runs with different values are one route.
+// Only a value that reads like an identifier counts (it has a digit, "-" or "_", or is a locale code): a plain word such as a team's name is a page of the app.
+const IDENTIFIER = /[\d_-]|^[a-z]{2}$/i;
 export function normalizeRoute(urlOrPath, params = []) {
   const path = new URL(urlOrPath, "http://x").pathname;
-  const named = new Map(params.map((p) => [String(p.value).toLowerCase(), `:${String(p.label).toLowerCase().replace(/[^a-z0-9]/g, "")}`]));
+  const named = new Map(params.filter((p) => IDENTIFIER.test(String(p.value))).map((p) => [String(p.value).toLowerCase(), `:${String(p.label).toLowerCase().replace(/[^a-z0-9]/g, "")}`]));
   const segs = path.split("/").filter(Boolean).map((s) => {
     if (named.has(s.toLowerCase())) return named.get(s.toLowerCase());
     if (UUID.test(s)) return ":id";

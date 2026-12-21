@@ -27,6 +27,7 @@ test("PR previews collapse to one app, localhost keeps its port", () => {
 
 test("routes drop query, hash, ids and the project key", () => {
   assert.equal(normalizeRoute("https://h/sample-40/products?x=1#y", [{ label: "Project", value: "sample-40" }]), "/:project/products");
+  assert.equal(normalizeRoute("/admin/products", [{ label: "Team", value: "admin" }]), "/admin/products"); // a plain word is a page, not a placeholder
   assert.equal(normalizeRoute("/p/products/a0747bc4-775b-4f08-a678-039e1559cb36/general"), "/p/products/:id/general");
   assert.equal(normalizeRoute("/orders/12345"), "/orders/:n");
   assert.equal(normalizeRoute("https://h/"), "/");

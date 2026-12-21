@@ -73,11 +73,11 @@ export function sorted(ts: Ticket[], { sort, dir }: Sort): Ticket[] {
     return sign * x.localeCompare(y) || a.key.localeCompare(b.key, undefined, { numeric: true });
   });
 }
-// The parameters worth a filter: the labels the runs carry, most used first, at most `max`, each with its values.
-export const paramOptions = (tickets: Ticket[], max = 3) => {
+// The parameters worth a filter: every label the runs carry, most used first, each with its values.
+export const paramOptions = (tickets: Ticket[]) => {
   const runs = tickets.flatMap((t) => t.runs), labels = new Map<string, number>();
   for (const r of runs) for (const p of r.env.params) labels.set(p.label, (labels.get(p.label) ?? 0) + 1);
-  return [...labels].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, max).map(([label]) => ({ label, values: distinct(tickets, (r) => paramOf(r, label)) }));
+  return [...labels].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([label]) => ({ label, values: distinct(tickets, (r) => paramOf(r, label)) }));
 };
 export const distinct = (tickets: Ticket[], pick: (r: Run) => string | undefined) => [...new Set(tickets.flatMap((t) => t.runs.map(pick)).filter((v): v is string => !!v))].sort();
 
