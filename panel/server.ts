@@ -7,7 +7,7 @@ import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmS
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage as Req, type Server, type ServerResponse as Res } from "node:http";
 import { dirname, join } from "node:path";
-import { listCassettes } from "../lib/cassette.mjs";
+import { inputsOf, listCassettes, matchCassette } from "../lib/cassette.mjs";
 import { loadLocal } from "../lib/listing.mjs";
 import { dashboardFile, expand, mirrorDir, tilde } from "../lib/home.mjs";
 import { freeEntry, freeRunFiles } from "../lib/mirror.mjs";
@@ -34,6 +34,9 @@ const ASSET: Record<string, string> = { ".html": "text/html; charset=utf-8", ".j
 const TYPES: Record<string, string> = { ".webm": "video/webm", ".png": "image/png" };
 const VERSION = pluginVersion(); // read once: a server keeps answering with the version it was started from, even if the plugin folder is replaced
 const LOCAL_HOST = /^(127\.0\.0\.1|localhost)(:\d+)?$/;
+
+type CassetteItem = ReturnType<NonNullable<PanelOptions["cassettes"]>>[number];
+const cassetteView = (c: CassetteItem) => ({ name: c.name, origin: c.origin, version: c.header?.version ?? null, hosts: Array.isArray(c.header?.match?.hosts) ? (c.header.match.hosts as unknown[]).filter((h) => typeof h === "string") : [], valid: c.errors.length === 0, inputs: inputsOf(c) });
 
 export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal as PanelOptions["loadLocalRuns"] & {}, active = readActive as () => unknown, config = readConfig as () => unknown, adapter = adapterFor as (c: unknown) => unknown, runTask, cassettes = listCassettes as NonNullable<PanelOptions["cassettes"]>, save = saveSettings as NonNullable<PanelOptions["save"]> }: PanelOptions = {}): Server {
   let local: Listing | null = null;
@@ -157,8 +160,13 @@ export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal 
       // The summarys (<base-run-id>-summary.md in the local mirror). runit only reads and edits these local files;
       // sending anything anywhere is the agent's job, never the dashboard's.
       if (url.pathname === "/api/summary" || url.pathname.startsWith("/api/summary/")) return summary(req, res, url, json);
-      // Read only: which cassettes exist (the play form shows them); names, origin and host patterns, never their files or where they are.
-      if (url.pathname === "/api/cassettes") return json({ cassettes: cassettes().map((c) => ({ name: c.name, origin: c.origin, version: c.header?.version ?? null, hosts: Array.isArray(c.header?.match?.hosts) ? c.header.match.hosts.filter((h) => typeof h === "string") : [], valid: c.errors.length === 0 })) }, 200, { "cache-control": "no-store" });
+      // Read only: which cassettes exist and what each asks for (the play form shows them); names, origin, host patterns and parameters, never their files or where they are.
+      if (url.pathname === "/api/cassettes") return json({ cassettes: cassettes().map(cassetteView) }, 200, { "cache-control": "no-store" });
+      // Which cassette fits an environment (by its host only, as the run does): one, a tie to choose from, none, or never.
+      if (url.pathname === "/api/cassettes/match") {
+        const m = matchCassette(url.searchParams.get("env") ?? "", cassettes() as Parameters<typeof matchCassette>[1]);
+        return json({ kind: m.kind, cassettes: m.best.map(cassetteView) }, 200, { "cache-control": "no-store" });
+      }
       if (url.pathname === "/api/settings") return settingsRoute(req, res, json);
       if (url.pathname === "/api/agent" || url.pathname.startsWith("/api/agent/")) return agentRoute(req, res, url, json);
       const entry = url.pathname.match(/^\/api\/local\/([\w.-]+)$/);

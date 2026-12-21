@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, rmSync, mkdtempSync, readFileSync, symli
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { exportCassette, headerErrors, inspectCassette, lintFlowHelpers, listCassettes, matchCassette, pluginCassettes, shareFindings, SECTIONS } from "../lib/cassette.mjs";
+import { exportCassette, headerErrors, inputsOf, inspectCassette, lintFlowHelpers, listCassettes, matchCassette, pluginCassettes, shareFindings, SECTIONS } from "../lib/cassette.mjs";
 import { main } from "../lib/cli/main.mjs";
 
 const keep = process.env.RUNIT_HOME;
@@ -42,7 +42,13 @@ test("the header has fixed keys and checked values", () => {
   bad({ match: { hosts: ["*.com"] } }, /invalid host pattern/);
   bad({ neverHosts: "x" }, /neverHosts/);
   bad({ inputs: { project: { label: "P", bogus: 1 } } }, /inputs\.project\.bogus/);
-  bad({ inputs: { other: {} } }, /"inputs" may hold only/);
+  assert.deepEqual(headerErrors({ ...ok, inputs: { other: {}, region: { label: "Region", plural: "Regions", hint: "One or more", default: "eu", required: true, list: false } } }, "acme"), []);
+  bad({ inputs: { Bad: {} } }, /inputs\.Bad is not a usable name/);
+  bad({ inputs: { env: {} } }, /inputs\.env is not a usable name/);
+  bad({ inputs: Object.fromEntries(Array.from({ length: 9 }, (_, n) => [`p${n}`, {}])) }, /at most 8/);
+  bad({ inputs: { a: { label: "x".repeat(41) } } }, /inputs\.a\.label/);
+  bad({ inputs: { a: { list: "yes" } } }, /inputs\.a\.list/);
+  bad({ inputs: [] }, /named parameters/);
   assert.match(headerErrors([], "acme")[0], /one JSON object/);
 });
 
@@ -181,4 +187,16 @@ test("a neverHosts rule still blocks when its cassette is otherwise invalid", ()
   assert.ok(bad.errors?.length || !bad.valid, "the fixture must be invalid");
   const m = matchCassette("https://prod.example.com/x", [bad]);
   assert.equal(m.kind, "never");
+});
+
+test("inputsOf: what a cassette asks for, with a label, and a list when it has a plural", () => {
+  const c = { errors: [], header: { inputs: { project: { label: "Project", required: true }, identity: { label: "Team", plural: "Teams" }, locale: { default: "en" }, one: { plural: "Ones", list: false } } } };
+  assert.deepEqual(inputsOf(c), [
+    { name: "project", label: "Project", required: true, list: false },
+    { name: "identity", label: "Team", plural: "Teams", required: false, list: true },
+    { name: "locale", label: "Locale", default: "en", required: false, list: false },
+    { name: "one", label: "One", plural: "Ones", required: false, list: false },
+  ]);
+  assert.deepEqual(inputsOf({ errors: ["x"], header: c.header }), []);
+  assert.deepEqual(inputsOf({ errors: [], header: {} }), []);
 });

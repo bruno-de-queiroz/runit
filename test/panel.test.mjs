@@ -345,12 +345,24 @@ test("server: pages are paths (any address without an extension gets the app), f
   } finally { srv.close(); }
 });
 
-test("the cassette list is read only and holds no paths: name, origin, version, hosts, valid", async () => {
-  const cassettes = () => [{ name: "mc", origin: "user", dir: "/secret/dir", errors: [], header: { version: "1.0.0", match: { hosts: ["mc.*.example.com", 7] } } }, { name: "bad", origin: "plugin", dir: "/x", errors: ["nope"], header: {} }];
-  const srv = createPanel({ loadLocalRuns: async () => ({ runs: [], media: new Map() }), cassettes });
+test("the cassette list is read only and holds no paths: name, origin, version, hosts, valid, inputs; match picks by host", async () => {
+  const mc = { name: "mc", origin: "user", dir: "/secret/dir", errors: [], header: { version: "1.0.0", match: { hosts: ["mc.*.example.com", 7] }, inputs: { project: { label: "Project", required: true } } } };
+  const other = { name: "other", origin: "plugin", dir: "/y", errors: [], header: { version: "2.0.0", match: { hosts: ["mc.*.example.com"] } } };
+  const bad = { name: "bad", origin: "plugin", dir: "/x", errors: ["nope"], header: { inputs: { a: {} } } };
+  const all = [mc, bad];
+  const srv = createPanel({ loadLocalRuns: async () => ({ runs: [], media: new Map() }), cassettes: () => all });
   srv.listen(0, "127.0.0.1"); await once(srv, "listening");
   const base = `http://127.0.0.1:${srv.address().port}`;
-  const r = await fetch(`${base}/api/cassettes`);
-  assert.deepEqual((await r.json()).cassettes, [{ name: "mc", origin: "user", version: "1.0.0", hosts: ["mc.*.example.com"], valid: true }, { name: "bad", origin: "plugin", version: null, hosts: [], valid: false }]);
+  const get = async (p) => (await fetch(`${base}${p}`)).json();
+  assert.deepEqual((await get("/api/cassettes")).cassettes, [
+    { name: "mc", origin: "user", version: "1.0.0", hosts: ["mc.*.example.com"], valid: true, inputs: [{ name: "project", label: "Project", required: true, list: false }] },
+    { name: "bad", origin: "plugin", version: null, hosts: [], valid: false, inputs: [] },
+  ]);
+  const one = await get("/api/cassettes/match?env=" + encodeURIComponent("https://mc.eu.example.com/p"));
+  assert.equal(one.kind, "one"); assert.deepEqual(one.cassettes.map((c) => c.name), ["mc"]);
+  assert.equal((await get("/api/cassettes/match?env=" + encodeURIComponent("https://nothing.test"))).kind, "none");
+  assert.equal((await get("/api/cassettes/match?env=nonsense")).kind, "none");
+  all.push(other);
+  assert.equal((await get("/api/cassettes/match?env=" + encodeURIComponent("https://mc.eu.example.com/p"))).kind, "tie");
   srv.close();
 });
