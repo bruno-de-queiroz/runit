@@ -1,22 +1,39 @@
-import { useForm } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
-import { cassettesQuery } from "../../lib/queries";
-import type { Settings } from "../../lib/types";
+import { cassetteMatchQuery, cassettesQuery } from "../../lib/queries";
+import type { CassetteInfo, Settings } from "../../lib/types";
+import { useDebounced } from "../../lib/useDebounced";
 import { Button } from "../atoms/Button";
 import { Input } from "../atoms/Input";
+import { Select } from "../atoms/Select";
 import { Text } from "../atoms/Text";
 import { Field } from "../molecules/Field";
 
-export type PlayBase = { key: string; env: string; teams: string[]; project?: string; locale?: string };
+export type PlayBase = { key: string; env: string; journeys: string[]; cassette?: string; params?: Record<string, string | string[]> };
+const AUTO = "__auto";
+const list = (v: string) => v.split(",").map((t) => t.trim()).filter(Boolean);
 
-// Before a play run starts: what it needs to know. The server checks every value again (the host must be on the allowed list); this only says what is missing.
-export function PlayInputs({ ticketKey, settings, busy, onStart }: { ticketKey?: string; settings: Settings | undefined; busy: boolean; onStart: (base: PlayBase) => void }) {
+// Before a play run starts: the three things every run has (the ticket, the environment, the journeys) and whatever the cassette that fits asks for.
+// The cassette is the one the runner picks here, else the one that fits the environment's host; a tie must be picked. The server checks every value again.
+export function PlayInputs({ ticketKey, settings, busy, cassette, onCassette, onStart }: { ticketKey?: string; settings: Settings | undefined; busy: boolean; cassette: string; onCassette: (name: string) => void; onStart: (base: PlayBase) => void }) {
+  const { data: all } = useQuery(cassettesQuery);
   const form = useForm({
-    defaultValues: { key: ticketKey ?? "", env: "", project: "", teams: "", locale: "" },
-    onSubmit: ({ value }) => onStart({ key: value.key.trim(), env: value.env.trim(), teams: value.teams.split(",").map((t) => t.trim()).filter(Boolean), ...(value.project.trim() ? { project: value.project.trim() } : {}), ...(value.locale.trim() ? { locale: value.locale.trim() } : {}) }),
+    defaultValues: { key: ticketKey ?? "", env: "", journeys: "", extra: {} as Record<string, string> },
+    onSubmit: ({ value }) => {
+      const params = Object.fromEntries(inputs.flatMap((d) => { const raw = (value.extra[d.name] ?? "").trim(); return raw ? [[d.name, d.list ? list(raw) : raw] as const] : []; }));
+      onStart({ key: value.key.trim(), env: value.env.trim(), journeys: list(value.journeys), ...(cassette ? { cassette } : {}), ...(Object.keys(params).length ? { params } : {}) });
+    },
   });
-  const { data: cassettes } = useQuery(cassettesQuery);
-  const text = (name: "key" | "env" | "project" | "teams" | "locale", label: string, hint: string, placeholder?: string) => (
+  const values = useStore(form.store, (s) => s.values);
+  const env = useDebounced(values.env.trim());
+  const { data: match } = useQuery(cassetteMatchQuery(env, cassette));
+  const chosen: CassetteInfo | undefined = cassette ? all?.find((c) => c.name === cassette) : match?.kind === "one" ? match.cassettes[0] : undefined;
+  const inputs = chosen?.inputs ?? [];
+  const settled = !cassette && match?.kind;
+  const note = cassette ? (chosen ? `Chosen up front: ${chosen.name}` : "That cassette is not available") : settled === "one" ? `Matched by the environment: ${chosen?.name ?? ""}` : settled === "tie" ? `Several cassettes fit this environment (${match?.cassettes.map((c) => c.name).join(", ")}): choose one` : settled === "never" ? "This host must never be tested" : settled === "none" ? "No cassette fits this environment: the run goes on without one" : "Matched by the environment once it is filled in";
+  const blocked = settled === "never" || settled === "tie" || (!!cassette && !chosen);
+  const missing = inputs.some((d) => d.required && !(values.extra[d.name] ?? "").trim());
+  const text = (name: "key" | "env" | "journeys", label: string, hint: string, placeholder?: string) => (
     <form.Field name={name}>{(f) => <Field layout="row" name={name} label={label} hint={hint}><Input value={f.state.value} placeholder={placeholder} maxLength={300} spellCheck={false} disabled={name === "key" && !!ticketKey} onChange={(e) => f.handleChange(e.target.value)} /></Field>}</form.Field>
   );
   return (
@@ -24,19 +41,21 @@ export function PlayInputs({ ticketKey, settings, busy, onStart }: { ticketKey?:
       <div className="divide-y divide-line">
         {text("key", "Ticket", "The ticket key", "ABC-123")}
         {text("env", "Environment", settings && !settings.allowedHosts.length ? "No test environment is allowed yet: add one with /runit:setup first" : "The test environment to open", "https://")}
-        <Field layout="row" label="Cassettes" hint="Read only. The one whose hosts fit the environment is used; without one the run goes on generically">
-          {cassettes?.length
-            ? <ul className="m-0 grid list-none gap-1.5 p-0">{cassettes.map((c) => <li key={`${c.origin}${c.name}`} className="grid gap-0.5"><span><span className="font-mono">{c.name}</span>{c.version !== null && <Text as="span" tone="small"> v{c.version}</Text>}<Text as="span" tone="small"> · {c.origin}{c.valid ? "" : " · not valid, it will not be used"}</Text></span>{c.hosts.length > 0 && <Text tone="small" className="truncate" title={c.hosts.join(", ")}>{c.hosts.join(", ")}</Text>}</li>)}</ul>
-            : <Text tone="muted">{cassettes ? "None yet. Add a source or record one first." : "…"}</Text>}
+        <Field layout="row" label="Cassette" hint={note}>
+          <Select label="Cassette" value={cassette || AUTO} onChange={(v) => onCassette(v === AUTO ? "" : v)}
+            options={[{ value: AUTO, label: "Match by the environment" }, ...(all ?? []).filter((c) => c.valid).map((c) => ({ value: c.name, label: c.version !== null ? `${c.name} v${c.version}` : c.name }))]} />
         </Field>
-        {text("teams", "Teams", "One or more, separated by commas. Each team is one user journey", "Admin, Viewer")}
-        {text("project", "Project", "Optional. The agent asks if it needs it")}
-        {text("locale", "Locale", `Optional. Default ${settings?.locale ?? "en"}`)}
+        {text("journeys", "Journeys", "One or more, separated by commas. Each journey is one run", "Store manager, Viewer")}
+        {inputs.map((d) => (
+          <form.Field key={`${chosen?.name}.${d.name}`} name={`extra.${d.name}` as `extra.${string}`}>{(f) => (
+            <Field layout="row" name={d.name} label={d.list && d.plural ? d.plural : d.label} hint={[d.hint, d.list ? "One or more, separated by commas" : "", d.required ? "" : d.default ? `Optional. Default ${d.default}` : "Optional"].filter(Boolean).join(". ")}>
+              <Input value={String(f.state.value ?? "")} maxLength={300} spellCheck={false} onChange={(e) => f.handleChange(e.target.value as never)} />
+            </Field>
+          )}</form.Field>
+        ))}
       </div>
       <Text tone="small" className="pt-2">This is a dry run: nothing is uploaded, posted or reassigned, and the ticket is only read. A Chrome window opens on this machine. The agent runs with {settings?.model ?? "the configured model"} and stops at ${settings?.playBudget ?? "…"}; change both in Settings.</Text>
-      <form.Subscribe selector={(s) => s.values}>
-        {(v) => <div className="pt-3"><Button variant="primary" type="submit" disabled={busy || !v.key.trim() || !/^https?:\/\//.test(v.env.trim()) || !v.teams.split(",").some((t) => t.trim())}>{busy ? "Starting…" : "Start the dry run"}</Button></div>}
-      </form.Subscribe>
+      <div className="pt-3"><Button variant="primary" type="submit" disabled={busy || blocked || missing || !values.key.trim() || !/^https?:\/\//.test(values.env.trim()) || !list(values.journeys).length}>{busy ? "Starting…" : "Start the dry run"}</Button></div>
     </form>
   );
 }

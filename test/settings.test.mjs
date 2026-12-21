@@ -14,13 +14,13 @@ test("settings: the agent defaults are there, a partial agent block keeps the re
   assert.deepEqual(defaults().agent, { model: "haiku", fetchBudgetUsd: 1, postBudgetUsd: 0.1, playBudgetUsd: 5 });
   assert.equal(normalize({ agent: { model: "sonnet" } }).agent.fetchBudgetUsd, 1);
   for (const agent of [{ model: "-x" }, { model: "a b" }, { fetchBudgetUsd: 0 }, { fetchBudgetUsd: 51 }, { postBudgetUsd: "1" }]) assert.throws(() => normalize({ agent }), /agent\./, JSON.stringify(agent));
-  assert.throws(() => normalize({ defaultLocale: "not a locale" }), /locale/);
+  assert.equal(normalize({ defaultLocale: "pt-BR" }).defaultLocale, undefined); // an older file may carry it: the cassette owns the locale now
   assert.throws(() => normalize({ titlePrefix: "x".repeat(41) }), /titlePrefix/);
 });
 
 test("settings: a patch changes only what it names, with the same text forms as the setup flags", () => {
-  const c = applySettings(defaults(), { storage: "https://s.example/f", storageTool: "cli:gws", model: "sonnet", fetchBudget: "2.5", postBudget: 0.2, locale: "pt-BR", titlePrefix: "[X] " });
-  assert.deepEqual([c.storage, c.agent, c.defaultLocale, c.titlePrefix], [{ kind: "remote", url: "https://s.example/f", tool: { kind: "cli", name: "gws" } }, { model: "sonnet", fetchBudgetUsd: 2.5, postBudgetUsd: 0.2, playBudgetUsd: 5 }, "pt-BR", "[X] "]);
+  const c = applySettings(defaults(), { storage: "https://s.example/f", storageTool: "cli:gws", model: "sonnet", fetchBudget: "2.5", postBudget: 0.2, titlePrefix: "[X] " });
+  assert.deepEqual([c.storage, c.agent, c.titlePrefix], [{ kind: "remote", url: "https://s.example/f", tool: { kind: "cli", name: "gws" } }, { model: "sonnet", fetchBudgetUsd: 2.5, postBudgetUsd: 0.2, playBudgetUsd: 5 }, "[X] "]);
   assert.equal(applySettings(c, { storageTool: "" }).storage.tool, undefined, "an empty tool clears it");
   assert.equal(applySettings(c, { storage: "local" }).storage.tool, undefined, "local storage has no tool");
   assert.equal(applySettings(c, { model: "" }).agent.model, "haiku", "an empty model goes back to the default");
@@ -29,7 +29,7 @@ test("settings: a patch changes only what it names, with the same text forms as 
 
 test("settings: wrong input is refused with a reason and changes nothing", () => {
   const base = defaults();
-  for (const [patch, re] of [[{ storage: "http://x" }, /not "local"/], [{ storageTool: "cli:x" }, /remote storage/], [{ ticketing: "x" }, /not "none"/], [{ model: "-rf" }, /model/], [{ model: "a b" }, /model/], [{ fetchBudget: "abc" }, /dollars/], [{ fetchBudget: "0" }, /dollars/], [{ postBudget: "99" }, /dollars/], [{ locale: "x y" }, /pt-BR/], [{ titlePrefix: "a\nb" }, /short text/], [{ nope: 1 }, /unknown setting/]]) {
+  for (const [patch, re] of [[{ storage: "http://x" }, /not "local"/], [{ storageTool: "cli:x" }, /remote storage/], [{ ticketing: "x" }, /not "none"/], [{ model: "-rf" }, /model/], [{ model: "a b" }, /model/], [{ fetchBudget: "abc" }, /dollars/], [{ fetchBudget: "0" }, /dollars/], [{ postBudget: "99" }, /dollars/], [{ titlePrefix: "a\nb" }, /short text/], [{ nope: 1 }, /unknown setting/]]) {
     assert.throws(() => applySettings(base, patch), re, JSON.stringify(patch));
   }
 });
@@ -71,4 +71,8 @@ test("settings: the model and the budgets reach the agent for import, restore an
   const { args } = claude.command({ prompt: "p", schema: {}, tool: null, budgetUsd: 2, model: "sonnet" });
   assert.equal(args[args.indexOf("--model") + 1], "sonnet");
   assert.throws(() => claude.command({ prompt: "p", schema: {}, tool: null, budgetUsd: 1, model: "--dangerously" }), /model/);
+});
+
+test("the locale is no longer a setting: a cassette asks for it", () => {
+  assert.throws(() => applySettings(defaults(), { locale: "en" }), /unknown setting/);
 });

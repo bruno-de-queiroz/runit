@@ -8,7 +8,7 @@ import { RunningPage } from "./pages/RunningPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { TicketPage } from "./pages/TicketPage";
 import { LocalPage } from "./pages/LocalPage";
-import { PlayPage } from "./pages/PlayPage";
+import { PlayPage, playSearch } from "./pages/PlayPage";
 import { StaleNotice } from "./components/molecules/StaleNotice";
 import { DropZone } from "./components/organisms/DropZone";
 import { NotFound, RouteError } from "./components/organisms/RouteFallbacks";
@@ -24,8 +24,8 @@ const list = createRoute({ getParentRoute: () => root, path: "/", validateSearch
 const running = createRoute({ getParentRoute: () => root, path: "/running", component: RunningPage });
 const settings = createRoute({ getParentRoute: () => root, path: "/settings", component: SettingsPage });
 const local = createRoute({ getParentRoute: () => root, path: "/local", component: LocalPage });
-const play = createRoute({ getParentRoute: () => root, path: "/play", component: PlayPage });
-const ticketPlay = createRoute({ getParentRoute: () => root, path: "/$key/play", component: PlayPage });
+const play = createRoute({ getParentRoute: () => root, path: "/play", validateSearch: playSearch, component: PlayPage });
+const ticketPlay = createRoute({ getParentRoute: () => root, path: "/$key/play", validateSearch: playSearch, component: PlayPage });
 const ticket = createRoute({ getParentRoute: () => root, path: "/$key", component: TicketPage });
 const ticketRun = createRoute({ getParentRoute: () => root, path: "/$key/$run", component: TicketPage });
 

@@ -1,8 +1,13 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import { Active, AgentTask, Cassettes, Settings } from "./types";
+import { Active, AgentTask, CassetteMatch, Cassettes, Settings } from "./types";
 
 export const cassettesQuery = queryOptions({ queryKey: ["cassettes"], queryFn: async () => Cassettes.parse(await api("/api/cassettes")).cassettes, staleTime: 60_000 });
+// The cassette that fits an environment (or the one the runner chose): what the play form asks for beyond the ticket, the environment and the journeys.
+export const cassetteMatchQuery = (env: string, cassette: string) => queryOptions({
+  queryKey: ["cassette-match", env, cassette], enabled: /^https?:\/\//.test(env) || !!cassette, staleTime: 60_000,
+  queryFn: async () => CassetteMatch.parse(await api(`/api/cassettes/match?env=${encodeURIComponent(env)}${cassette ? `&cassette=${encodeURIComponent(cassette)}` : ""}`)),
+});
 export const settingsQuery = queryOptions({ queryKey: ["settings"], queryFn: async () => Settings.parse((await api<{ settings: unknown }>("/api/settings")).settings) });
 // Which runit is answering: when it is not the one that served this page, the page is out of date (the server was restarted or updated).
 export const serverQuery = queryOptions({ queryKey: ["server"], refetchInterval: 10_000, queryFn: async () => { const d = (await api<{ runit: { version: string; pid: number } }>("/api/active")).runit; return `${d.version} ${d.pid}`; } });

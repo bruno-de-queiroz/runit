@@ -19,14 +19,14 @@ export const AgentAnswer = z.object({
 export type AgentAnswer = z.infer<typeof AgentAnswer>;
 
 export const AgentTask = z.object({
-  id: z.string(), type: z.string(), key: z.string().optional(), inputs: z.object({ key: z.string(), env: z.string(), teams: z.array(z.string()), project: z.string().optional(), locale: z.string().optional() }).optional(), state: z.enum(["running", "finished"]), events: z.array(z.string()), answer: AgentAnswer.nullable(),
+  id: z.string(), type: z.string(), key: z.string().optional(), inputs: z.object({ key: z.string(), env: z.string(), journeys: z.array(z.string()), cassette: z.string().optional(), params: z.record(z.string(), z.union([z.string(), z.array(z.string())])).optional() }).optional(), state: z.enum(["running", "finished"]), events: z.array(z.string()), answer: AgentAnswer.nullable(),
 });
 export type AgentTask = z.infer<typeof AgentTask>;
 
 export const Settings = z.object({
-  storage: z.string(), storageTool: z.string(), ticketing: z.string(), ticketingTool: z.string(), titlePrefix: z.string(), locale: z.string(),
+  storage: z.string(), storageTool: z.string(), ticketing: z.string(), ticketingTool: z.string(), titlePrefix: z.string(),
   model: z.string(), fetchBudget: z.number(), postBudget: z.number(), playBudget: z.number(), allowedHosts: z.array(z.string()),
-  defaults: z.object({ model: z.string(), fetchBudget: z.number(), postBudget: z.number(), playBudget: z.number(), titlePrefix: z.string(), locale: z.string() }),
+  defaults: z.object({ model: z.string(), fetchBudget: z.number(), postBudget: z.number(), playBudget: z.number(), titlePrefix: z.string() }),
   range: z.tuple([z.number(), z.number()]),
 });
 export type Settings = z.infer<typeof Settings>;
@@ -45,5 +45,11 @@ export const STEPS = [
   { id: "publishing", label: "Publishing", text: "Saves the evidence and the report where you chose to keep it, and writes the run summary." },
 ] as const;
 
-export const Cassettes = z.object({ cassettes: z.array(z.object({ name: z.string(), origin: z.string(), version: z.union([z.string(), z.number()]).nullable(), hosts: z.array(z.string()), valid: z.boolean() })) });
-export type CassetteInfo = z.infer<typeof Cassettes>["cassettes"][number];
+const Input = z.object({ name: z.string(), label: z.string(), plural: z.string().optional(), hint: z.string().optional(), default: z.string().optional(), required: z.boolean(), list: z.boolean() });
+export type CassetteInput = z.infer<typeof Input>;
+const Cassette = z.object({ name: z.string(), origin: z.string(), version: z.union([z.string(), z.number()]).nullable(), hosts: z.array(z.string()), valid: z.boolean(), inputs: z.array(Input) });
+export const Cassettes = z.object({ cassettes: z.array(Cassette) });
+export type CassetteInfo = z.infer<typeof Cassette>;
+// Which cassette fits an environment: one, a tie to choose from, none, never (the host must not be tested), or a name that is unknown / not valid.
+export const CassetteMatch = z.object({ kind: z.enum(["one", "tie", "none", "never", "unknown", "invalid"]), cassettes: z.array(Cassette) });
+export type CassetteMatch = z.infer<typeof CassetteMatch>;

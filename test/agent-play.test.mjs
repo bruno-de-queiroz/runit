@@ -11,12 +11,17 @@ import { validateOutput } from "../lib/agent/output.mjs";
 import { createAgentRunner } from "../lib/agent/runner.mjs";
 import { runTask } from "../lib/agent/tasks.mjs";
 
+// A cassette as listCassettes() returns it: what it asks for is in its header.
+const cassette = (name, hosts, inputs, extra = {}) => ({ name, origin: "user", errors: [], header: { version: "1.0.0", match: { hosts }, ...(inputs ? { inputs } : {}), ...extra } });
+const mc = cassette("mc-test", ["app.example.test"], { project: { label: "Project" }, identity: { label: "Team", plural: "Teams" }, locale: { label: "Locale", default: "en" } });
+const run = (type, params, o) => runTask(type, params, { cassettes: () => [mc], ...o });
+
 const example = JSON.parse(readFileSync(new URL("../skills/play/references/run.example.json", import.meta.url), "utf8"));
 const KEY = example.ticket.key;
 const SESSION = "934f5f44-5aa6-4822-965e-f96ce0bbe93f";
 const config = { allowedHosts: ["app.example.test"], defaultLocale: "en", ticketing: { tool: { kind: "mcp", name: "tix" } }, agent: { model: "haiku", playBudgetUsd: 5 } };
 const adapter = { name: "fake", binary: "fake", command: () => ({ args: [], stdin: "" }), parse: () => null };
-const good = { key: KEY, env: "https://app.example.test/p", teams: ["Admin", "Viewer"], dryRun: true };
+const good = { key: KEY, env: "https://app.example.test/p", journeys: ["Store manager", "Viewer"], dryRun: true };
 const idle = () => null;
 const never = () => { throw new Error("the agent must not be started"); };
 const mirrorWith = (run) => { const m = mkdtempSync(join(tmpdir(), "runit-play-")); if (run) { mkdirSync(join(m, KEY), { recursive: true }); writeFileSync(join(m, KEY, `${run.runId}-run.json`), JSON.stringify(run)); } return m; };
@@ -25,26 +30,26 @@ test("a play request is refused before any agent starts when it is not a plain d
   const mirror = mirrorWith();
   const cases = [
     [{ ...good, dryRun: false }], [{ ...good, dryRun: undefined }], [{ ...good, env: "https://other.test/" }], [{ ...good, env: "ftp://app.example.test/" }],
-    [{ ...good, env: 'https://app.example.test/" --no-dry-run' }], [{ ...good, key: "../x" }], [{ ...good, teams: [] }], [{ ...good, teams: ["a\nb"] }],
-    [{ ...good, teams: ["1", "2", "3", "4", "5", "6", "7"] }], [{ ...good, locale: "en; rm" }], [{ ...good, session: "not-a-uuid" }], [{ ...good, since: "yesterday" }],
-    [{ ...good, project: "x\ny" }],
+    [{ ...good, env: 'https://app.example.test/" --no-dry-run' }], [{ ...good, key: "../x" }], [{ ...good, journeys: [] }], [{ ...good, journeys: ["a\nb"] }],
+    [{ ...good, journeys: ["1", "2", "3", "4", "5", "6", "7"] }], [{ ...good, params: { locale: "en; rm" } }], [{ ...good, session: "not-a-uuid" }], [{ ...good, since: "yesterday" }],
+    [{ ...good, params: { project: "x\ny" } }], [{ ...good, params: { nothing: "x" } }], [{ ...good, params: { project: ["a", "b"] } }], [{ ...good, params: { identity: ["1", "2", "3", "4", "5", "6", "7"] } }], [{ ...good, cassette: "nope" }], [{ ...good, cassette: "../x" }],
   ];
-  for (const [params] of cases) assert.equal((await runTask("play", params, { config, adapter, mirror, active: idle, execute: never })).status, "failed", JSON.stringify(params));
+  for (const [params] of cases) assert.equal((await run("play", params, { config, adapter, mirror, active: idle, execute: never })).status, "failed", JSON.stringify(params));
 });
 
 test("a new play run is refused while another run holds the active marker; a resumed turn is not", async () => {
   const mirror = mirrorWith();
-  assert.match((await runTask("play", good, { config, adapter, mirror, active: () => ({ key: "ABC-2", phase: "testing" }), execute: never })).message, /already in progress/);
+  assert.match((await run("play", good, { config, adapter, mirror, active: () => ({ key: "ABC-2", phase: "testing" }), execute: never })).message, /already in progress/);
   let req;
-  await runTask("play", { ...good, session: SESSION }, { config, adapter, mirror, active: () => ({ key: KEY, phase: "extract" }), execute: async (r) => { req = r; return { status: "needs_input", message: "q", questions: [{ id: "a", text: "t" }] }; } });
+  await run("play", { ...good, session: SESSION }, { config, adapter, mirror, active: () => ({ key: KEY, phase: "extract" }), execute: async (r) => { req = r; return { status: "needs_input", message: "q", questions: [{ id: "a", text: "t" }] }; } });
   assert.equal(req.play.session, SESSION); assert.doesNotMatch(req.prompt, /You were started/);
 });
 
 test("the first turn's prompt holds only the validated inputs, quoted as data, and the rules a headless run needs", async () => {
   let req;
-  await runTask("play", { ...good, project: "Checkout", answers: [{ id: "team-admin", answer: "can edit" }] }, { config, adapter, mirror: mirrorWith(), active: idle, execute: async (r) => { req = r; return { status: "failed", message: "x" }; } });
+  await run("play", { ...good, params: { project: "Checkout", identity: ["Admin", "Viewer"] }, answers: [{ id: "team-admin", answer: "can edit" }] }, { config, adapter, mirror: mirrorWith(), active: idle, execute: async (r) => { req = r; return { status: "failed", message: "x" }; } });
   assert.match(req.prompt, /Reading the ticket is up to you/); assert.match(req.prompt, /end the turn with status "needs_input"/); assert.match(req.prompt, /--dry-run/); assert.match(req.prompt, /Nobody can answer inside this run/); assert.match(req.prompt, /"run-criteria"/); assert.match(req.prompt, /WAIT in this same turn/); assert.match(req.prompt, /never close the browser/);
-  assert.match(req.prompt, new RegExp(`ticket "${KEY}"`)); assert.match(req.prompt, /teams \["Admin","Viewer"\]/); assert.match(req.prompt, /project "Checkout"/); assert.match(req.prompt, /team-admin: "can edit"/);
+  assert.match(req.prompt, new RegExp(`ticket "${KEY}"`)); assert.match(req.prompt, /journeys \["Store manager","Viewer"\]/); assert.match(req.prompt, /Project: "Checkout"/); assert.match(req.prompt, /Team: \["Admin","Viewer"\]/); assert.match(req.prompt, /Locale: "en"/); assert.match(req.prompt, /--cassette mc-test/); assert.match(req.prompt, /team-admin: "can edit"/);
   assert.equal(req.budgetUsd, 5); assert.equal(req.model, "haiku"); assert.equal(req.timeoutMs, 3_600_000); assert.equal(req.tool, undefined);
 });
 
@@ -74,43 +79,43 @@ test("the session id comes from the agent's start event and goes back on every a
 test("a finished play run is believed only through the run files it saved since it began, validated by runit", async () => {
   const since = new Date(Date.now() - 60_000).toISOString();
   const done = { status: "done", message: "found 2 failures", session: SESSION };
-  const ok = await runTask("play", { ...good, since }, { config, adapter, mirror: mirrorWith(example), active: idle, execute: async () => done });
+  const ok = await run("play", { ...good, since }, { config, adapter, mirror: mirrorWith(example), active: idle, execute: async () => done });
   assert.equal(ok.status, "done"); assert.equal(ok.session, SESSION); assert.equal(ok.played.key, KEY); assert.equal(ok.played.runs[0].runId, example.runId);
   assert.ok(Object.keys(ok.played.runs[0].counts).length > 0); assert.deepEqual(ok.played.runs[0].errors, []);
   // the agent says done and saved nothing
-  assert.match((await runTask("play", { ...good, since }, { config, adapter, mirror: mirrorWith(), active: idle, execute: async () => done })).message, /saved no run file/);
+  assert.match((await run("play", { ...good, since }, { config, adapter, mirror: mirrorWith(), active: idle, execute: async () => done })).message, /saved no run file/);
   // a file from before the run began is not this run's
   const old = mirrorWith(example); const f = join(old, KEY, `${example.runId}-run.json`); utimesSync(f, new Date(Date.now() - 3 * 3600_000), new Date(Date.now() - 3 * 3600_000));
-  assert.equal((await runTask("play", { ...good, since }, { config, adapter, mirror: old, active: idle, execute: async () => done })).status, "failed");
+  assert.equal((await run("play", { ...good, since }, { config, adapter, mirror: old, active: idle, execute: async () => done })).status, "failed");
   // a run file runit's own checks refuse
   const broken = mirrorWith({ ...example, mode: "nonsense" });
-  const r = await runTask("play", { ...good, since }, { config, adapter, mirror: broken, active: idle, execute: async () => done });
+  const r = await run("play", { ...good, since }, { config, adapter, mirror: broken, active: idle, execute: async () => done });
   assert.equal(r.status, "failed"); assert.match(r.message, /did not pass runit's checks/);
   // questions, logins and failures pass through untouched, session included
   const q = { status: "needs_input", message: "m", step: "setup", session: SESSION, questions: [{ id: "a", text: "t" }] };
-  assert.deepEqual(await runTask("play", good, { config, adapter, mirror: mirrorWith(), active: idle, execute: async () => q }), q);
+  assert.deepEqual(await run("play", good, { config, adapter, mirror: mirrorWith(), active: idle, execute: async () => q }), q);
 });
 
 test("a failed or stopped play run takes its own marker away, and only its own", async () => {
   let cleared = 0;
   const fail = async () => ({ status: "failed", message: "stopped" });
-  await runTask("play", good, { config, adapter, mirror: mirrorWith(), active: () => null, execute: fail, clear: () => { cleared++; } });
+  await run("play", good, { config, adapter, mirror: mirrorWith(), active: () => null, execute: fail, clear: () => { cleared++; } });
   assert.equal(cleared, 0);
-  await runTask("play", { ...good, session: SESSION }, { config, adapter, mirror: mirrorWith(), active: () => ({ key: "OTHER-1" }), execute: fail, clear: () => { cleared++; } });
+  await run("play", { ...good, session: SESSION }, { config, adapter, mirror: mirrorWith(), active: () => ({ key: "OTHER-1" }), execute: fail, clear: () => { cleared++; } });
   assert.equal(cleared, 0);
-  await runTask("play", { ...good, session: SESSION }, { config, adapter, mirror: mirrorWith(), active: () => ({ key: KEY }), execute: fail, clear: () => { cleared++; } });
+  await run("play", { ...good, session: SESSION }, { config, adapter, mirror: mirrorWith(), active: () => ({ key: KEY }), execute: fail, clear: () => { cleared++; } });
   assert.equal(cleared, 1);
 });
 
 test("a restart clears an abandoned marker of the same ticket only, and only for a new run", async () => {
   let cleared = 0, marker = { key: KEY, phase: "extract" };
   const opts = { config, adapter, mirror: mirrorWith(), active: () => marker, execute: async () => ({ status: "needs_input", message: "m", questions: [{ id: "a", text: "t" }] }), clear: () => { cleared++; marker = null; } };
-  assert.equal((await runTask("play", { ...good, restart: true, session: SESSION }, opts)).status, "failed");
+  assert.equal((await run("play", { ...good, restart: true, session: SESSION }, opts)).status, "failed");
   assert.equal(cleared, 0);
   marker = { key: "OTHER-1", phase: "testing" };
-  assert.match((await runTask("play", { ...good, restart: true }, opts)).message, /already in progress/); assert.equal(cleared, 0);
+  assert.match((await run("play", { ...good, restart: true }, opts)).message, /already in progress/); assert.equal(cleared, 0);
   marker = { key: KEY, phase: "extract" };
-  assert.equal((await runTask("play", { ...good, restart: true }, opts)).status, "needs_input"); assert.equal(cleared, 1);
+  assert.equal((await run("play", { ...good, restart: true }, opts)).status, "needs_input"); assert.equal(cleared, 1);
 });
 
 test("the task view carries the ticket key only when it is a plain key", async () => {
@@ -122,6 +127,21 @@ test("the task view carries the ticket key only when it is a plain key", async (
 test("the task view keeps a play run's inputs, never its session or answers, so any tab can send the next turn", () => {
   const r = createAgentRunner({ getConfig: () => config, getAdapter: () => adapter, run: () => new Promise(() => {}) });
   const view = r.start("play", { ...good, session: SESSION, answers: [{ id: "a", answer: "b" }], since: "x" }).view;
-  assert.deepEqual(Object.keys(view.inputs).sort(), Object.keys(good).filter((k) => ["key", "env", "teams", "project", "locale"].includes(k)).sort());
+  assert.deepEqual(Object.keys(view.inputs).sort(), Object.keys(good).filter((k) => ["key", "env", "journeys", "cassette", "params"].includes(k)).sort());
   assert.equal(JSON.stringify(view).includes(SESSION), false);
+});
+
+test("the cassette decides what else a run needs: defaults, required values, a chosen cassette, a tie, a forbidden host", async () => {
+  const strict = cassette("strict", ["app.example.test"], { region: { label: "Region", required: true } });
+  const other = cassette("other", ["app.example.test", "elsewhere.example.test"], { stage: { label: "Stage", default: "qa" } });
+  const forbid = cassette("forbid", ["x.example.test"], undefined, { neverHosts: ["prod.example.test"] });
+  const asked = async (params, cassettes) => { let req; const a = await runTask("play", params, { config: { ...config, allowedHosts: ["app.example.test", "prod.example.test", "elsewhere.example.test"] }, adapter, mirror: mirrorWith(), active: idle, cassettes: () => cassettes, execute: async (r) => { req = r; return { status: "failed", message: "x" }; } }); return { a, req }; };
+  assert.match((await asked(good, [strict])).a.message, /Region is required/);
+  assert.match((await asked({ ...good, params: { region: "eu" } }, [strict])).req.prompt, /Region: "eu"/);
+  assert.match((await asked(good, [mc, other])).a.message, /several cassettes fit this environment \(mc-test, other\): choose one/);
+  assert.match((await asked({ ...good, cassette: "other" }, [mc, other])).req.prompt, /Stage: "qa"/); // the default of the chosen cassette
+  assert.match((await asked({ ...good, env: "https://prod.example.test/", cassette: "mc-test" }, [mc, forbid])).a.message, /must never be tested/);
+  const none = await asked({ ...good, env: "https://elsewhere.example.test/" }, [mc]);
+  assert.match(none.req.prompt, /no cassette matched/); assert.doesNotMatch(none.req.prompt, /Project|Team|Locale/);
+  assert.match((await asked({ ...good, env: "https://elsewhere.example.test/", params: { project: "x" } }, [mc])).a.message, /no cassette does not ask|does not ask for "project"/);
 });

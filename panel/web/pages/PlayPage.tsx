@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { z } from "zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAgentStart, useAgentStop } from "../lib/agentActions";
 import { activeQuery, agentQuery, agentWatchedQuery, markAgentSeen, runsQuery, settingsQuery } from "../lib/queries";
@@ -17,11 +18,16 @@ import { RunProgress } from "../components/organisms/RunProgress";
 
 const DRY_STEPS = STEPS.map((s) => (s.id === "publishing" ? { ...s, text: "Skipped in a dry run: nothing is uploaded, posted or reassigned." } : s));
 
+// The cassette the runner picked up front is in the URL (/KEY/play?cassette=name), like /runit:play --cassette name.
+export const playSearch = z.object({ cassette: z.string().optional() });
+
 // "Play": run the play skill as a dry run from here, step by step. It looks like "In progress" (the phases, the criteria and their verdicts as the agent reports them),
 // and adds what a person has to do in it: start it, answer the agent's questions, confirm the criteria, log in, stop it. The server keeps the task, so a refresh returns to the same step.
 export function PlayPage() {
   const { key: routeKey } = useParams({ strict: false }) as { key?: string };
   const navigate = useNavigate();
+  const { cassette = "" } = useSearch({ strict: false }) as z.infer<typeof playSearch>;
+  const pickCassette = (name: string) => void navigate({ to: ".", search: (p: Record<string, unknown>) => ({ ...p, cassette: name || undefined }), replace: true });
   const qc = useQueryClient();
   const { data: settings } = useQuery(settingsQuery);
   const { data: a } = useQuery(activeQuery);
@@ -101,9 +107,9 @@ export function PlayPage() {
     <div className="mx-auto grid max-w-3xl gap-5 py-6">
       <Logo size={96} />
       <Text as="h2" tone="title">Play{key ? ` ${key}` : ""}</Text>
-      <Text tone="muted">Start a dry run of the play skill from here. The agent reads the ticket, lists the acceptance criteria for you to confirm, then tests each team's journey in a browser.</Text>
+      <Text tone="muted">Start a dry run of the play skill from here. The agent reads the ticket, lists the acceptance criteria for you to confirm, then tests each journey in a browser.</Text>
       {error && <Notice tone="bad" title="Could not do that" detail={error} />}
-      <PlayInputs key={key ?? "new"} ticketKey={routeKey} settings={settings} busy={start.isPending} onStart={begin} />
+      <PlayInputs key={key ?? "new"} ticketKey={routeKey} settings={settings} busy={start.isPending} cassette={cassette} onCassette={pickCassette} onStart={begin} />
     </div>
   );
   return (

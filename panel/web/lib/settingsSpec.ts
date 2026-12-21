@@ -1,7 +1,7 @@
 import type { Settings } from "./types";
 
 // The settings page is this list, rendered. A new setting is one more entry (and the server's applySettings).
-export type SettingField = { name: keyof Pick<Settings, "model" | "fetchBudget" | "postBudget" | "playBudget" | "storage" | "storageTool" | "ticketing" | "ticketingTool" | "titlePrefix" | "locale">; label: string; hint: (s: Settings) => string; money?: boolean; maxLength?: number };
+export type SettingField = { name: keyof Pick<Settings, "model" | "fetchBudget" | "postBudget" | "playBudget" | "storage" | "storageTool" | "ticketing" | "ticketingTool" | "titlePrefix">; label: string; hint: (s: Settings) => string; money?: boolean; maxLength?: number };
 export type SettingSection = { title: string; fields: SettingField[]; footer?: (s: Settings) => string };
 
 export const SETTINGS: SettingSection[] = [
@@ -21,6 +21,5 @@ export const SETTINGS: SettingSection[] = [
   ] },
   { title: "Reports", footer: (s) => (s.allowedHosts.length ? `Allowed hosts: ${s.allowedHosts.join(", ")} (change with /runit:setup).` : "No allowed hosts yet (add with /runit:setup)."), fields: [
     { name: "titlePrefix", label: "Title prefix", hint: () => "" },
-    { name: "locale", label: "Locale", hint: () => "like en or pt-BR", maxLength: 20 },
   ] },
 ];
