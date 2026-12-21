@@ -7,6 +7,7 @@ import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmS
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage as Req, type Server, type ServerResponse as Res } from "node:http";
 import { dirname, join } from "node:path";
+import { listCassettes } from "../lib/cassette.mjs";
 import { loadLocal } from "../lib/listing.mjs";
 import { dashboardFile, expand, mirrorDir, tilde } from "../lib/home.mjs";
 import { freeEntry, freeRunFiles } from "../lib/mirror.mjs";
@@ -24,7 +25,7 @@ type Listing = { runs: { localPath: string }[]; media: Map<string, { path: strin
 type Loose = (...a: never[]) => unknown;
 export type PanelOptions = {
   localDir?: string; loadLocalRuns?: (dir: string) => Promise<Omit<Listing, "at">>; active?: () => unknown; config?: () => unknown;
-  adapter?: (config: unknown) => unknown; runTask?: Loose; save?: (patch: Record<string, unknown>) => Promise<unknown> | unknown;
+  adapter?: (config: unknown) => unknown; runTask?: Loose; cassettes?: () => { name: string; origin: string; errors: string[]; header?: { version?: unknown; match?: { hosts?: unknown } } }[]; save?: (patch: Record<string, unknown>) => Promise<unknown> | unknown;
 };
 type AgentRunner = { view(): unknown; start(type: string, params: object): { ok: true; view: unknown } | { ok: false; status: number; error: string }; cancel(id: string): { ok: true; view: unknown } | { ok: false; status: number; error: string } };
 const makeAgent = createAgentRunner as unknown as (o: Record<string, unknown>) => AgentRunner;
@@ -34,7 +35,7 @@ const TYPES: Record<string, string> = { ".webm": "video/webm", ".png": "image/pn
 const VERSION = pluginVersion(); // read once: a server keeps answering with the version it was started from, even if the plugin folder is replaced
 const LOCAL_HOST = /^(127\.0\.0\.1|localhost)(:\d+)?$/;
 
-export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal as PanelOptions["loadLocalRuns"] & {}, active = readActive as () => unknown, config = readConfig as () => unknown, adapter = adapterFor as (c: unknown) => unknown, runTask, save = saveSettings as NonNullable<PanelOptions["save"]> }: PanelOptions = {}): Server {
+export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal as PanelOptions["loadLocalRuns"] & {}, active = readActive as () => unknown, config = readConfig as () => unknown, adapter = adapterFor as (c: unknown) => unknown, runTask, cassettes = listCassettes as NonNullable<PanelOptions["cassettes"]>, save = saveSettings as NonNullable<PanelOptions["save"]> }: PanelOptions = {}): Server {
   let local: Listing | null = null;
   const token = randomBytes(24).toString("hex"); // per server start; only this page can read it (a cross-site page cannot read our responses)
   const readLocal = async (force?: boolean): Promise<Listing> => {
@@ -156,6 +157,8 @@ export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal 
       // The summarys (<base-run-id>-summary.md in the local mirror). runit only reads and edits these local files;
       // sending anything anywhere is the agent's job, never the dashboard's.
       if (url.pathname === "/api/summary" || url.pathname.startsWith("/api/summary/")) return summary(req, res, url, json);
+      // Read only: which cassettes exist (the play form shows them); names, origin and host patterns, never their files or where they are.
+      if (url.pathname === "/api/cassettes") return json({ cassettes: cassettes().map((c) => ({ name: c.name, origin: c.origin, version: c.header?.version ?? null, hosts: Array.isArray(c.header?.match?.hosts) ? c.header.match.hosts.filter((h) => typeof h === "string") : [], valid: c.errors.length === 0 })) }, 200, { "cache-control": "no-store" });
       if (url.pathname === "/api/settings") return settingsRoute(req, res, json);
       if (url.pathname === "/api/agent" || url.pathname.startsWith("/api/agent/")) return agentRoute(req, res, url, json);
       const entry = url.pathname.match(/^\/api\/local\/([\w.-]+)$/);

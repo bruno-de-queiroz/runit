@@ -44,3 +44,6 @@ export const STEPS = [
   { id: "testing", label: "Testing", text: "Drives the browser through each criterion and records a video as the evidence." },
   { id: "publishing", label: "Publishing", text: "Saves the evidence and the report where you chose to keep it, and writes the run summary." },
 ] as const;
+
+export const Cassettes = z.object({ cassettes: z.array(z.object({ name: z.string(), origin: z.string(), version: z.union([z.string(), z.number()]).nullable(), hosts: z.array(z.string()), valid: z.boolean() })) });
+export type CassetteInfo = z.infer<typeof Cassettes>["cassettes"][number];

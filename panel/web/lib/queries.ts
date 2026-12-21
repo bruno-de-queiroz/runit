@@ -1,7 +1,8 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import { Active, AgentTask, Settings } from "./types";
+import { Active, AgentTask, Cassettes, Settings } from "./types";
 
+export const cassettesQuery = queryOptions({ queryKey: ["cassettes"], queryFn: async () => Cassettes.parse(await api("/api/cassettes")).cassettes, staleTime: 60_000 });
 export const settingsQuery = queryOptions({ queryKey: ["settings"], queryFn: async () => Settings.parse((await api<{ settings: unknown }>("/api/settings")).settings) });
 // Which runit is answering: when it is not the one that served this page, the page is out of date (the server was restarted or updated).
 export const serverQuery = queryOptions({ queryKey: ["server"], refetchInterval: 10_000, queryFn: async () => { const d = (await api<{ runit: { version: string; pid: number } }>("/api/active")).runit; return `${d.version} ${d.pid}`; } });

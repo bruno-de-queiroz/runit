@@ -344,3 +344,13 @@ test("server: pages are paths (any address without an extension gets the app), f
     assert.equal((await fetch(`${base}/media/nothing`)).status, 404);
   } finally { srv.close(); }
 });
+
+test("the cassette list is read only and holds no paths: name, origin, version, hosts, valid", async () => {
+  const cassettes = () => [{ name: "mc", origin: "user", dir: "/secret/dir", errors: [], header: { version: "1.0.0", match: { hosts: ["mc.*.example.com", 7] } } }, { name: "bad", origin: "plugin", dir: "/x", errors: ["nope"], header: {} }];
+  const srv = createPanel({ loadLocalRuns: async () => ({ runs: [], media: new Map() }), cassettes });
+  srv.listen(0, "127.0.0.1"); await once(srv, "listening");
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const r = await fetch(`${base}/api/cassettes`);
+  assert.deepEqual((await r.json()).cassettes, [{ name: "mc", origin: "user", version: "1.0.0", hosts: ["mc.*.example.com"], valid: true }, { name: "bad", origin: "plugin", version: null, hosts: [], valid: false }]);
+  srv.close();
+});
