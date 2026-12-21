@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The "a UAT run is executing" marker: one small file the skill writes while it works and removes when it is done,
+// The "a test run is executing" marker: one small file the skill writes while it works and removes when it is done,
 // so the runit panel on this machine can show it. The marker is advisory: it expires if nobody refreshes it
 // (a crashed run must not look active forever), and it never leaves the machine.
 // Usage: active-run.mjs set --key SC-123 [--run-id <id>] [--team <name>] [--phase setup|extract|testing|publishing]

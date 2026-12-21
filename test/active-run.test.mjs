@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { readActive, setActive, clearActive, cleanPatch, testingGap, MAX_AGE_MS } from "../skills/play/scripts/active-run.mjs";
 process.env.RUNIT_NO_UPDATE_CHECK = "1"; // doctor would otherwise ask git for the latest release
 
-const file = () => join(mkdtempSync(join(tmpdir(), "uat-active-")), "active-run.json");
+const file = () => join(mkdtempSync(join(tmpdir(), "runit-active-")), "active-run.json");
 const T0 = Date.parse("2026-12-10T10:00:00Z");
 
 test("nothing is active without a marker", () => assert.equal(readActive(file()), null));

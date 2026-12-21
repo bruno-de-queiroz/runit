@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The assignee marker of a run: where the ticket goes back to after the UAT. Working file, never uploaded: ~/.runit/runs/<KEY>-assignee.json
+// The assignee marker of a run: where the ticket goes back to after the test. Working file, never uploaded: ~/.runit/runs/<KEY>-assignee.json
 //   assignee.mjs path <KEY>   print the file's absolute path (the agent writes the JSON there with its file tool: names and ids
 //                             come from the ticket, so they are never put on a command line)
 //   assignee.mjs show <KEY>   print what the file holds, checked, or "none"

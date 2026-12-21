@@ -1,7 +1,7 @@
 # Fetch and extract ACs
 
 ## Fetch
-Read the ticket as `ticket.md` describes (Read the ticket). Note any earlier UAT comment (it has a `Run ID:` line under its summary heading) and its replies.
+Read the ticket as `ticket.md` describes (Read the ticket). Note any earlier runit comment (it has a `Run ID:` line under its summary heading) and its replies.
 
 ## Extract
 ACs in tickets have no consistent format (checklists, Given/When/Then, prose, comments). For each AC found output:

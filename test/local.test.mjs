@@ -13,7 +13,7 @@ const R1 = example.runId; // 20261207-1432-ab12
 
 // The local store: ~/.runit/tickets/<KEY>/ with flat files named after the run.
 function mirror() {
-  const root = mkdtempSync(join(tmpdir(), "uat-store-"));
+  const root = mkdtempSync(join(tmpdir(), "runit-store-"));
   const dir = join(root, "PJM-123");
   mkdirSync(dir);
   mkdirSync(join(root, ".cache"));
@@ -44,7 +44,7 @@ test("the local mirror gives the same runs as the remote copy would: clips, scre
 });
 
 test("a missing mirror is an empty list, a broken run file is reported on its ticket", async () => {
-  assert.deepEqual((await loadLocal(join(tmpdir(), "uat-no-such-dir"))).runs, []);
+  assert.deepEqual((await loadLocal(join(tmpdir(), "runit-no-such-dir"))).runs, []);
   const { root, dir } = mirror();
   writeFileSync(join(dir, "broken-run.json"), "{not json");
   const { runs } = await loadLocal(root);
@@ -53,7 +53,7 @@ test("a missing mirror is an empty list, a broken run file is reported on its ti
 });
 
 test("readPublish keeps only what is a recorded fact", () => {
-  const dir = mkdtempSync(join(tmpdir(), "uat-pub-"));
+  const dir = mkdtempSync(join(tmpdir(), "runit-pub-"));
   const f = join(dir, "x-publish.json");
   assert.equal(readPublish(f), null);
   writeFileSync(f, JSON.stringify({ remote: { url: "" }, doc: { url: "https://d.example" } }));
@@ -102,7 +102,7 @@ test("server: it asks no one whether anything was pushed; there is no remote or 
 });
 
 test("the Summary endpoints read, and only overwrite an existing summary, from this host", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "uat-summary-"));
+  const dir = mkdtempSync(join(tmpdir(), "runit-summary-"));
   mkdirSync(join(dir, "SC-1"));
   writeFileSync(join(dir, "SC-1", "R1-summary.md"), "# summary");
   const srv = createPanel({ localDir: dir, loadLocalRuns: async () => ({ runs: [], media: new Map() }) });

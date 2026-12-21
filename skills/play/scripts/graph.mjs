@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Local app-structure graph that grows with every validated UAT run.
+// Local app-structure graph that grows with every validated test run.
 //
 // Nodes: page (a normalized route) and element (a locator that was used on a page, with optional quirk).
 // Edges: contains (page -> element) and leadsTo (page -> page, from consecutive steps).

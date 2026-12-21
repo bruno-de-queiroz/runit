@@ -1,5 +1,5 @@
 // runit:flow-helper v2  (the guard hook looks for this marker; keep it)
-// The ONLY way to record a UAT clip. Recording starts and stops inside one call, so model think time never
+// The ONLY way to record a test clip. Recording starts and stops inside one call, so model think time never
 // ends up in the video.
 //
 // How to use (see references/execute.md, Recording):
@@ -200,7 +200,7 @@ async (page) => {
   // Steps that do not touch the page need no rehearsal.
   const FREE = new Set(['chapter', 'hold', 'wait', 'record', 'stopRecord']);
   const key = (step) => JSON.stringify(step);
-  const known = (page.__uatRehearsed = page.__uatRehearsed || new Set());
+  const known = (page.__runitRehearsed = page.__runitRehearsed || new Set());
   const results = [];
   const errors = [];
   if (SETTINGS.clip) {

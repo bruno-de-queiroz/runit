@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Validates a UAT run.json and enforces the verdict rules:
+// Validates a test run.json and enforces the verdict rules:
 //  - PASS needs at least one concrete assertion (locator, expected, observed) and no failed assertion.
 //  - FAIL / BLOCKED need a step with a screenshot.
 //  - env.locale is optional (the data locale the test used; the default is en).

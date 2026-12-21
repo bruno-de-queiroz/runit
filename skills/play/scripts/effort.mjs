@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Measures the time and token effort of a UAT session from the Claude Code transcript and the clips.
+// Measures the time and token effort of a test session from the Claude Code transcript and the clips.
 // Measured numbers only: if the transcript cannot be read it says so and prints nothing else.
 // Usage: effort.mjs [--out <session-usage.json>] [--into <run.json>]... [--transcript <file>] [--marker <text>] [--since <ISO time>] [--tests-end <ISO time>] [--until <ISO time>] [--clip <file.webm>]...
 //   --transcript  default: the newest ~/.claude/projects/*/*.jsonl

@@ -5,7 +5,7 @@ The summary of every run (the text that becomes the ticket comment when the runn
 ## Template
 
 ```
-## UAT Agent Summary
+## runit Summary
 - Date: $dateTime
 - Run ID: <run-id>
 - Environment: <url>
@@ -77,4 +77,4 @@ This run took $ellapsedTime and has used $tokensUsed tokens with the model $mode
 - **Every team has a run.** Each team journey must have its applicable ACs executed and recorded in `run.json`. ⚪ is only for an AC that does not apply to that team or could not be run, and its reason is in the report. A team with no executed AC is not ready to publish.
 - **Footer** (after the lone `####`): one line with the elapsed time, the tokens used and the model. Take the numbers from `node scripts/effort.mjs` (measured, never estimated). When the session wall-clock includes time spent waiting for the runner, give the time to finish the browser tests and the wall-clock total separately. State the tokens as input and output. Name the model that ran the session. Say if posting is not included.
 
-The older `[UAT:<run-id>]` first line and "Written by the UAT agent on behalf of <runner>" line are not part of the template; the `Run ID:` bullet replaces the tag. Earlier comments may still carry the old tag.
+The older `[runit:<run-id>]` first line and "Written by the runit agent on behalf of <runner>" line are not part of the template; the `Run ID:` bullet replaces the tag. Earlier comments may still carry the old tag.

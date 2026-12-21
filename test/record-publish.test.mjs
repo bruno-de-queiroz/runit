@@ -8,7 +8,7 @@ import { recordPublish, publishFile } from "../lib/publish.mjs";
 
 const SCRIPT = new URL("../skills/play/scripts/record-publish.mjs", import.meta.url).pathname;
 const mk = (runId = "SC-1-a") => {
-  const dir = mkdtempSync(join(tmpdir(), "uat-pub-"));
+  const dir = mkdtempSync(join(tmpdir(), "runit-pub-"));
   writeFileSync(join(dir, `${runId}-run.json`), JSON.stringify({ runId }));
   return { dir, run: join(dir, `${runId}-run.json`) };
 };
@@ -29,7 +29,7 @@ test("each step merges into the record and stamps its own time", () => {
 });
 
 test("a run without a usable runId is refused", () => {
-  const dir = mkdtempSync(join(tmpdir(), "uat-pub-"));
+  const dir = mkdtempSync(join(tmpdir(), "runit-pub-"));
   writeFileSync(join(dir, "a.json"), JSON.stringify({ runId: "../x" }));
   assert.throws(() => publishFile(join(dir, "a.json")), /not usable/);
   writeFileSync(join(dir, "b.json"), "{}");

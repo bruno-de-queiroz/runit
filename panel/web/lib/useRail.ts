@@ -6,7 +6,7 @@ const cap = () => Math.min(760, Math.round(window.innerWidth * 0.6));
 const def = () => RAIL.def;
 
 export function useRail() {
-  const { size, resize, reset } = useStoredSize("uat.rail", RAIL.min, cap, def);
-  const [folded, fold] = useStoredFlag("uat.railMin", false);
+  const { size, resize, reset } = useStoredSize("runit.rail", RAIL.min, cap, def);
+  const [folded, fold] = useStoredFlag("runit.railMin", false);
   return { width: size, folded, resize, reset, fold, max: cap };
 }

@@ -17,11 +17,11 @@ const k = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${
 const usageLine = (u: Usage) => `${u.model ?? "Model unknown"} · ${k(u.input + u.cacheWrite + u.cacheRead + u.output)} tokens (${k(u.input + u.cacheWrite + u.cacheRead)} in, ${k(u.output)} out) · ${u.calls} calls`;
 // The recording of the run with its timeline and checks. One clip per run.
 export function ClipPlayer({ run, below }: { run: Run; below?: ReactNode }) {
-  const [onlyFailures, setOnlyFailures] = useStoredFlag("uat.onlyFailures", false);
+  const [onlyFailures, setOnlyFailures] = useStoredFlag("runit.onlyFailures", false);
   const [duration, setDuration] = useState(0), [time, setTime] = useState(0), [busy, setBusy] = useState(true);
   const video = useRef<HTMLVideoElement>(null);
-  const height = useStoredSize("uat.vmax", VIDEO.min, videoMax, videoDef);
-  const [dockOpen, setDockOpen] = useStoredFlag("uat.dockOpen", false);
+  const height = useStoredSize("runit.vmax", VIDEO.min, videoMax, videoDef);
+  const [dockOpen, setDockOpen] = useStoredFlag("runit.dockOpen", false);
   const clip = run.clips[0], markers = run.markers;
   const now = markers.reduce((n, m, i) => (m.seconds <= time + 0.25 ? i : n), -1);
   const seek = (s: number) => { if (video.current) { video.current.currentTime = s; window.scrollTo(0, 0); } };

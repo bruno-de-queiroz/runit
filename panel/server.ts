@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Local UAT panel: lists the runs in the local mirror (~/.runit/tickets/<KEY>/) and plays their clips with the check markers.
+// Local runit panel: lists the runs in the local mirror (~/.runit/tickets/<KEY>/) and plays their clips with the check markers.
 // It calls no API, MCP or CLI itself: what is held remotely is only what the skill recorded locally (record-publish.mjs). A click may
 // start one headless agent task (lib/agent/), which does the storage and ticket work with the agent's own tools.
 // Usage: node panel/server.ts [--local <dir>] [--port 4173]      (local default: ~/.runit/tickets; binds to 127.0.0.1 only)

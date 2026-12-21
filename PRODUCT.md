@@ -6,11 +6,11 @@ product
 
 ## Users
 
-Primary: PMs, designers and QA who review agent-run UAT for tickets. They open the panel after a run, scan tickets for failures, jump straight to the failing moment in the clip, and decide whether a ticket is good to ship. Secondary: engineers who open a failed run to see what the agent saw (expected vs observed, console and network evidence). They work at a desk on a laptop or monitor, usually in normal office light, switching between the panel, Jira and the app under test.
+Primary: PMs, designers and QA who review agent-run acceptance tests for tickets. They open the panel after a run, scan tickets for failures, jump straight to the failing moment in the clip, and decide whether a ticket is good to ship. Secondary: engineers who open a failed run to see what the agent saw (expected vs observed, console and network evidence). They work at a desk on a laptop or monitor, usually in normal office light, switching between the panel, Jira and the app under test.
 
 ## Product Purpose
 
-A local viewer for UAT runs kept on this machine, with a link to the remote copy when there is one. It turns each run (one clip per team, a verdict per acceptance criterion, markers for every check) into something a reviewer can trust at a glance and verify in seconds. Success: a reviewer finds every failure and unverified claim in a ticket in under a minute, and can see the exact evidence for each without opening Drive or reading JSON.
+A local viewer for test runs kept on this machine, with a link to the remote copy when there is one. It turns each run (one clip per team, a verdict per acceptance criterion, markers for every check) into something a reviewer can trust at a glance and verify in seconds. Success: a reviewer finds every failure and unverified claim in a ticket in under a minute, and can see the exact evidence for each without opening Drive or reading JSON.
 
 ## Brand Personality
 

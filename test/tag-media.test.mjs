@@ -70,7 +70,7 @@ test("PNG tags are written, replaced on a second run, and the image stays intact
 });
 
 test("webm: remuxes without re-encoding, tries the next ffmpeg, replaces the file", () => {
-  const dir = mkdtempSync(join(tmpdir(), "uat-webm-"));
+  const dir = mkdtempSync(join(tmpdir(), "runit-webm-"));
   const f = join(dir, "t.webm");
   writeFileSync(f, "old");
   const calls = [];
@@ -92,7 +92,7 @@ test("webm: remuxes without re-encoding, tries the next ffmpeg, replaces the fil
 });
 
 test("tagRun tags the clip and the screenshot, which points at its clip; invalid runs are refused", () => {
-  const dir = mkdtempSync(join(tmpdir(), "uat-run-"));
+  const dir = mkdtempSync(join(tmpdir(), "runit-run-"));
   const run = load();
   writeFileSync(join(dir, "run.json"), JSON.stringify(run));
   writeFileSync(join(dir, run.video.path), "x");
@@ -114,7 +114,7 @@ test("tagRun tags the clip and the screenshot, which points at its clip; invalid
 });
 
 test("CLI refuses an invalid run.json", () => {
-  const dir = mkdtempSync(join(tmpdir(), "uat-tag-"));
+  const dir = mkdtempSync(join(tmpdir(), "runit-tag-"));
   const bad = join(dir, "bad.json");
   writeFileSync(bad, "{}");
   assert.equal(spawnSync("node", [SCRIPT, bad], { encoding: "utf8" }).status, 1);
@@ -126,7 +126,7 @@ test("appendTags: stamps a clip ffmpeg cannot remux, keeping the Segment size co
   const { mkdtempSync, writeFileSync, readFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
-  const f = join(mkdtempSync(join(tmpdir(), "uat-wm-")), "c.webm");
+  const f = join(mkdtempSync(join(tmpdir(), "runit-wm-")), "c.webm");
   const void_ = Buffer.from([0xec, 0x84, 0, 0, 0, 0]);
   const segSize = Buffer.alloc(8); segSize.writeBigUInt64BE(BigInt(void_.length) | (1n << 56n));
   writeFileSync(f, Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x80]), Buffer.from([0x18, 0x53, 0x80, 0x67]), segSize, void_]));

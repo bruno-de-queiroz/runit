@@ -135,6 +135,6 @@ test("the cassette gets the documented h, and a check op holds the frame while r
 });
 
 test("a cassette may not touch the screencast, the rehearsal record, or leave the base URL", () => {
-  for (const bad of ["h.page.screencast.start({})", "h.page.__uatRehearsed.add('x')", "await page.goto('https://other.example/')"]) assert.equal(lintFlowHelpers(`${bad}\n`).length, 1, bad);
+  for (const bad of ["h.page.screencast.start({})", "h.page.__runitRehearsed.add('x')", "await page.goto('https://other.example/')"]) assert.equal(lintFlowHelpers(`${bad}\n`).length, 1, bad);
   assert.deepEqual(lintFlowHelpers("await page.goto(SETTINGS.baseUrl + '/products');\n"), []);
 });

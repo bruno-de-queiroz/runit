@@ -32,7 +32,7 @@ export function buildDraft(runs, { footer } = {}) {
   const ticketAcs = first.acs.filter((a) => a.origin !== "proposed").sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
   const status = (run, id) => run.acs.find((a) => a.id === id)?.status ?? "NOT_RUN";
   const out = [
-    "## UAT Agent Summary",
+    "## runit Summary",
     `- Date: ${when}`,
     `- Run ID: ${baseRunId(runs.map((x) => x.run.runId))}`,
     `- Environment: ${first.env.url ?? first.env.host ?? first.env.name ?? ""}`,

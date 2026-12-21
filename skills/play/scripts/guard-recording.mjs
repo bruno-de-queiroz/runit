@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// PreToolUse guard (hooks/hooks.json): a UAT clip may only be recorded by the flow helper, which starts and stops the
+// PreToolUse guard (hooks/hooks.json): a test clip may only be recorded by the flow helper, which starts and stops the
 // screencast inside one browser_run_code_unsafe call. A screencast started in one call and stopped in a later one
 // records every pause while the model thinks, which is what made earlier clips mostly idle.
 // Denies, with the fix in the reason:
 //   - any Playwright video tool (browser_start_video and friends), in case a harness still offers them;
-//   - inline browser_run_code_unsafe code that touches page.screencast for a UAT run;
+//   - inline browser_run_code_unsafe code that touches page.screencast for a test run;
 //   - a flow file under ~/.runit that touches page.screencast but is not composed from scripts/flow-helpers.js.
 // Anything else passes untouched. Never blocks on its own errors.
 import { readFileSync } from "node:fs";
@@ -33,7 +33,7 @@ const SCREENCAST = /screencast\s*\.\s*(start|stop|showChapter|showOverlay|showAc
 export function check(input, { home = homedir(), cwd = process.cwd(), read = (p) => readFileSync(p, "utf8") } = {}) {
   const tool = String(input?.tool_name ?? "");
   const args = input?.tool_input ?? {};
-  if (VIDEO_TOOL.test(tool)) return `Video tools are not used for UAT clips: they keep recording while the model thinks. ${FIX}`;
+  if (VIDEO_TOOL.test(tool)) return `Video tools are not used for test clips: they keep recording while the model thinks. ${FIX}`;
   if (!RUN_CODE.test(tool)) return null;
 
   const uatServer = OWN_SERVER.test(tool);

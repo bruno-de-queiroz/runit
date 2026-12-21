@@ -1,4 +1,4 @@
-// What a UAT run still owes before it may end: a remote marker for every run written during it (unless storage is local), and the summary.
+// What a test run still owes before it may end: a remote marker for every run written during it (unless storage is local), and the summary.
 // The marker is `<run-id>-publish.json` with `remote`, written by record-publish.mjs right after the upload.
 // Shared by the Stop hook (ensure-published.mjs) and `active-run.mjs clear`, so a run cannot end "published" without it.
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -28,7 +28,7 @@ export function unrecorded(key, sinceIso, mirror = mirrorDir()) {
   return out;
 }
 
-// The summary (<base-run-id>-summary.md) written during this UAT run exists, as long as the run produced any run file.
+// The summary (<base-run-id>-summary.md) written during this test run exists, as long as the run produced any run file.
 export function draftWritten(key, sinceIso, mirror = mirrorDir()) {
   const dir = join(mirror, key), since = Date.parse(sinceIso) || 0;
   try { return readdirSync(dir).some((f) => f.endsWith("-summary.md") && statSync(join(dir, f)).mtimeMs >= since); } catch { return false; }

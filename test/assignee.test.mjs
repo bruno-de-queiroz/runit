@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const SCRIPT = new URL("../skills/play/scripts/assignee.mjs", import.meta.url).pathname;
-const home = () => { const h = mkdtempSync(join(tmpdir(), "uat-asg-")); mkdirSync(join(h, "runs"), { recursive: true }); return h; };
+const home = () => { const h = mkdtempSync(join(tmpdir(), "runit-asg-")); mkdirSync(join(h, "runs"), { recursive: true }); return h; };
 const run = (h, ...a) => spawnSync("node", [SCRIPT, ...a], { env: { ...process.env, RUNIT_HOME: h }, encoding: "utf8" });
 const rec = { key: "SC-1", runnerId: "u-1", returnId: "u-2", returnName: 'Ana "the $(whoami)" Lima', returnSource: "previous assignee", handedBack: false };
 

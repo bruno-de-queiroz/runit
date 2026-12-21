@@ -9,14 +9,14 @@ import { owed, unrecorded, storageKind } from "../skills/play/scripts/published.
 const example = JSON.parse(readFileSync(new URL("../skills/play/references/run.example.json", import.meta.url), "utf8"));
 const S = new URL("../skills/play/scripts/", import.meta.url).pathname;
 function setup() {
-  const home = mkdtempSync(join(tmpdir(), "uat-pub-")), dir = join(home, ".runit", "tickets", "SC-1");
+  const home = mkdtempSync(join(tmpdir(), "runit-pub-")), dir = join(home, ".runit", "tickets", "SC-1");
   mkdirSync(dir, { recursive: true });
   const run = (id, mtime) => { const f = join(dir, `${id}-run.json`); writeFileSync(f, JSON.stringify({ ...example, runId: id })); utimesSync(f, mtime, mtime); return f; };
   return { home, dir, run, mirror: join(home, ".runit", "tickets") };
 }
 const old = new Date("2026-01-01"), now = new Date();
 
-test("runs from this UAT run without a remote marker are reported; earlier runs and marked runs are not", () => {
+test("runs from this test run without a remote marker are reported; earlier runs and marked runs are not", () => {
   const { dir, run, mirror } = setup();
   run("OLD", old); run("DONE", now); run("TODO", now);
   writeFileSync(join(dir, "DONE-publish.json"), JSON.stringify({ remote: { url: "https://store.example/F", at: "t", files: { "20261207-1432-ab12.webm": { id: "id1" } } } }));

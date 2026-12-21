@@ -80,7 +80,7 @@ test("prune removes old nodes and their dangling edges", () => {
 });
 
 test("a corrupt graph file is set aside and a fresh graph is used", () => {
-  const dir = mkdtempSync(join(tmpdir(), "uat-graph-"));
+  const dir = mkdtempSync(join(tmpdir(), "runit-graph-"));
   writeFileSync(join(dir, "app.json"), "{ not json");
   const g = loadGraph(dir, "app");
   assert.deepEqual(g.nodes, {});
@@ -90,7 +90,7 @@ test("a corrupt graph file is set aside and a fresh graph is used", () => {
 });
 
 test("CLI refuses an invalid run.json and learns from a valid one", () => {
-  const dir = mkdtempSync(join(tmpdir(), "uat-graph-"));
+  const dir = mkdtempSync(join(tmpdir(), "runit-graph-"));
   const script = new URL("../skills/play/scripts/graph.mjs", import.meta.url).pathname;
   const bad = join(dir, "bad.json");
   writeFileSync(bad, JSON.stringify({ env: { url: "http://localhost:3001" } }));

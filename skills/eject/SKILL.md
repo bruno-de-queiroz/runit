@@ -1,6 +1,6 @@
 ---
 name: eject
-description: Turn a ticket's runit runs into end-to-end tests in a code repository. Use when the user asks to convert UAT runs, acceptance criteria or a ticket into e2e or regression tests, or to add tests that keep a verified ticket from breaking. Reuses the repository's own e2e setup; if it has none, wires one up and writes the tests so each acceptance criterion (AC) is asserted.
+description: Turn a ticket's runit runs into end-to-end tests in a code repository. Use when the user asks to convert runit runs, acceptance criteria or a ticket into e2e or regression tests, or to add tests that keep a verified ticket from breaking. Reuses the repository's own e2e setup; if it has none, wires one up and writes the tests so each acceptance criterion (AC) is asserted.
 argument-hint: <TICKET-KEY> [--run <run-id>] [--repo <folder>]
 ---
 

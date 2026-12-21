@@ -32,13 +32,13 @@ test("video tools are denied on any Playwright server", () => {
   }
 });
 
-test("inline screencast code for a UAT run is denied", () => {
+test("inline screencast code for a test run is denied", () => {
   const code = "async (page) => { await page.screencast.start({ path: '/Users/r/.runit/runs/x/clips/a.webm' }); }";
   assert.match(run("mcp__playwright__browser_run_code_unsafe", { code }), /inline/);
   assert.match(run("mcp__plugin_runit_playwright__browser_run_code_unsafe", { code: "async (page) => page.screencast.stop()" }), /inline/);
 });
 
-test("inline code without screencast, or outside a UAT run, passes", () => {
+test("inline code without screencast, or outside a test run, passes", () => {
   assert.equal(run("mcp__playwright__browser_run_code_unsafe", { code: "async (page) => page.title()" }), null);
   assert.equal(run("mcp__playwright__browser_run_code_unsafe", { code: "async (page) => page.screencast.start({ path: '/tmp/a.webm' })" }), null);
 });

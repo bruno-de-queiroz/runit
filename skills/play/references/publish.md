@@ -18,7 +18,7 @@ Use the tools you have; say in the report header which. Needs:
 If evidence cannot be uploaded, say so in the report header (and in the posted summary, if one is), for example "Evidence is on the runner's machine at <path>". Do not claim links that do not exist.
 
 ## Report
-Title: `<titlePrefix>UAT <KEY> <run-id>`.
+Title: `<titlePrefix>runit <KEY> <run-id>`.
 
 Layout, top to bottom:
 1. **Header**: ticket (linked), environment URL, who ran it, harness, the cassette used (or "none"), the tools used for the ticket and storage, date, duration, run id, mode, a status count table (PASS, FAIL, BLOCKED, UNVERIFIABLE, NOT_RUN) and question counts by severity, links to the clips (or the local path and why). State that comments on the report are discussion only and that answers go to the ticket.
@@ -50,7 +50,7 @@ A step that failed or was skipped is simply not recorded; runit then shows "no r
 ## Re-runs
 **A re-run is a new run**: new run id, new clips and screenshots (all named `<run-id>-...`, so nothing already in storage is overwritten or shared), its own `run.json`, its own report, and its own summary. runit shows the earlier run in its run select. This holds whether the first run failed, passed or was wrong, and also for a run on the same day.
 
-**The one exception: the first attempt failed for a reason external to the UAT** (the environment or preview was down or not deployed, a login or network problem, a tooling or upload failure, a recording that did not work), not for anything the validation itself checked or concluded. Then nothing was validated, so it is not a run to keep: redo it under the **same run id** and replace that attempt's files in place, as below. Anything in the validation itself (a verdict, a wrong step, a bad assertion, a missed AC) is a new run, never an edit.
+**The one exception: the first attempt failed for a reason external to the test** (the environment or preview was down or not deployed, a login or network problem, a tooling or upload failure, a recording that did not work), not for anything the validation itself checked or concluded. Then nothing was validated, so it is not a run to keep: redo it under the **same run id** and replace that attempt's files in place, as below. Anything in the validation itself (a verdict, a wrong step, a bad assertion, a missed AC) is a new run, never an edit.
 
 ## Updating what was already published
 Replacing in place is for the exception above, a corrected typo or new numbers (the effort footer) on the same run: update the report and the remote files (and the posted summary, if there is one), do not create new ones.
