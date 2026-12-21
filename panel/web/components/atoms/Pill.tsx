@@ -1,0 +1,12 @@
+import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+
+export type PillTone = "chip" | "accent" | "fail" | "mute";
+const TONE: Record<PillTone, string> = { chip: "bg-chip text-ink", accent: "bg-accent/12 text-accent", fail: "bg-fail/12 text-fail", mute: "bg-hover text-mute" };
+
+// A rounded status in the header that opens something: a page (`to`) or a dialog (`onClick`). `live` marks it as a status the screen reader announces.
+export function Pill({ tone, title, to, onClick, live, children }: { tone: PillTone; title: string; to?: "/running"; onClick?: () => void; live?: boolean; children: ReactNode }) {
+  const cls = `inline-flex max-w-72 items-center gap-2 rounded-full px-3 py-1 ${TONE[tone]}`;
+  const role = live ? "status" : undefined;
+  return to ? <Link to={to} role={role} title={title} className={cls}>{children}</Link> : <button type="button" role={role} title={title} onClick={onClick} className={cls}>{children}</button>;
+}

@@ -12,12 +12,13 @@ export const agentQuery = queryOptions({
   refetchInterval: (q) => (q.state.data && (q.state.data.state === "running" || !q.state.data.answer) ? 1000 : false),
 });
 
-// The last agent task whose outcome the runner has seen (kept in this browser), so a finished task is reported once (per browser tab: another tab reads the marker when it loads).
+// The last agent task whose outcome the runner has seen (kept in this browser), so a finished task is reported once (shared by the browser's tabs: a tab hears the others through the storage event).
 import { read, write } from "./stored";
-export const agentSeenQuery = queryOptions({ queryKey: ["agentSeen"], staleTime: Infinity, queryFn: () => read("runit.agentSeen") });
+export const AGENT_SEEN_KEY = "runit.agentSeen";
+export const agentSeenQuery = queryOptions({ queryKey: ["agentSeen"], staleTime: Infinity, queryFn: () => read(AGENT_SEEN_KEY) });
 // The task an open dialog is following right now: the header leaves its outcome to that dialog.
 export const agentWatchedQuery = queryOptions({ queryKey: ["agentWatched"], staleTime: Infinity, queryFn: (): string | null => null });
-export const markAgentSeen = (qc: QueryClient, id: string) => { write("runit.agentSeen", id); qc.setQueryData(agentSeenQuery.queryKey, id); };
+export const markAgentSeen = (qc: QueryClient, id: string) => { write(AGENT_SEEN_KEY, id); qc.setQueryData(agentSeenQuery.queryKey, id); };
 
 // Brand marks for the places runs are held (a lookup the server ships); unknown providers get a neutral icon.
 export type Marks = { aliases: Record<string, string>; icons: Record<string, { body: string; width: number; height: number }> };

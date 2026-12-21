@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
-import { agentQuery, agentSeenQuery, agentWatchedQuery, markAgentSeen } from "../../lib/queries";
+import { AGENT_SEEN_KEY, agentQuery, agentSeenQuery, agentWatchedQuery, markAgentSeen } from "../../lib/queries";
 import { useToast } from "../../lib/toast";
+import { Pill } from "../atoms/Pill";
 import { Button } from "../atoms/Button";
 import { Spinner } from "../atoms/Spinner";
 import { Modal } from "../molecules/Modal";
@@ -25,6 +26,12 @@ export function AgentLink() {
   const running = t?.state === "running";
   const answer = t?.state === "finished" && t.answer && t.id !== seen && t.id !== watched ? t.answer : null;
   const worked = answer?.status === "done";
+  // Another tab saw the outcome (or started a newer task): take its marker and read the task again.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => { if (e.key === AGENT_SEEN_KEY) { qc.setQueryData(agentSeenQuery.queryKey, e.newValue); void qc.invalidateQueries({ queryKey: ["agent"] }); } };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [qc]);
   const was = useRef(false);
   useEffect(() => { if (was.current && !running) { void qc.invalidateQueries({ queryKey: ["runs"] }); } was.current = running; }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!running) setOpen(false); }, [running]);
@@ -33,9 +40,9 @@ export function AgentLink() {
   const doing = DOING[t.type] ?? "Working";
   if (running) return (
     <>
-      <button type="button" role="status" title="The background agent is working. Click to see its progress." onClick={() => setOpen(true)} className="inline-flex max-w-72 items-center gap-2 rounded-full bg-accent/12 px-3 py-1 text-accent">
+      <Pill tone="accent" live title="The background agent is working. Click to see its progress." onClick={() => setOpen(true)}>
         <Spinner /><span className="truncate">{doing}…</span>
-      </button>
+      </Pill>
       <Modal open={open} onClose={() => setOpen(false)} title={doing} description="The background agent is working on this machine. You can close this window; it keeps going."
         actions={<Button variant="danger" disabled={stop.isPending} onClick={() => stop.mutate(t.id)}>Stop</Button>}>
         <Notice tone="working" title="Working" detail={t.events.at(-1) ?? ""}>
@@ -49,9 +56,9 @@ export function AgentLink() {
   const { tone, title, detail } = problem(answer, " Start it again from the page that asked.");
   return (
     <>
-      <button type="button" title={`${doing}: ${title.toLowerCase()}. Click to see why.`} onClick={() => setOpen(true)} className={`inline-flex max-w-72 items-center gap-2 rounded-full px-3 py-1 ${failed ? "bg-fail/12 text-fail" : "bg-hover text-mute"}`}>
+      <Pill tone={failed ? "fail" : "mute"} title={`${doing}: ${title.toLowerCase()}. Click to see why.`} onClick={() => setOpen(true)}>
         <span className="truncate">{failed ? `${doing} failed` : `${doing}: ${title.toLowerCase()}`}</span>
-      </button>
+      </Pill>
       <Modal open={open} onClose={() => { setOpen(false); markAgentSeen(qc, t.id); }} title={doing}>
         <Notice tone={tone} title={title} detail={detail} />
       </Modal>
