@@ -49,7 +49,7 @@ test("a new play run is refused while another run holds the active marker; a res
 test("the first turn's prompt holds only the validated inputs, quoted as data, and the rules a headless run needs", async () => {
   let req;
   await run("play", { ...good, params: { project: "Checkout", identity: ["Admin", "Viewer"] }, answers: [{ id: "team-admin", answer: "can edit" }] }, { config, adapter, mirror: mirrorWith(), active: idle, execute: async (r) => { req = r; return { status: "failed", message: "x" }; } });
-  assert.match(req.prompt, /Reading the ticket is up to you/); assert.match(req.prompt, /end the turn with status "needs_input"/); assert.match(req.prompt, /--dry-run/); assert.match(req.prompt, /Nobody can answer inside this run/); assert.match(req.prompt, /"run-criteria"/); assert.match(req.prompt, /WAIT in this same turn/); assert.match(req.prompt, /never close the browser/);
+  assert.match(req.prompt, /Reading the ticket is up to you/); assert.match(req.prompt, /end the turn with status "needs_input"/); assert.match(req.prompt, /--dry-run/); assert.match(req.prompt, /Nobody can answer inside this run/); assert.match(req.prompt, /"run-criteria"/); assert.match(req.prompt, /end the turn at once with status "needs_login"/); assert.match(req.prompt, /do not wait and do not try to log in/);
   assert.match(req.prompt, new RegExp(`ticket "${KEY}"`)); assert.match(req.prompt, /journeys \["Store manager","Viewer"\]/); assert.match(req.prompt, /Project: "Checkout"/); assert.match(req.prompt, /Team: \["Admin","Viewer"\]/); assert.match(req.prompt, /Locale: "en"/); assert.match(req.prompt, /--cassette mc-test/); assert.match(req.prompt, /team-admin: "can edit"/);
   assert.equal(req.budgetUsd, 5); assert.equal(req.model, "haiku"); assert.equal(req.timeoutMs, 3_600_000); assert.equal(req.tool, undefined);
 });
@@ -174,4 +174,19 @@ test("a host not on the allowed list is allowed only with the runner's confirmat
   assert.deepEqual(added, ["new.example.test"]); // an allowed host needs no change
   await run("play", { ...good, env, allowHost: true }, { ...o, active: () => ({ key: "ABC-2", phase: "testing" }), execute: never });
   assert.deepEqual(added, ["new.example.test"]); // a refused run changes nothing
+});
+
+test("the sign-in turn keeps the browser open, nudges once if the agent gives up early, and never believes a login that was not saved", async () => {
+  const state = join(mkdtempSync(join(tmpdir(), "runit-state-")), "default.json"), cfg = { ...config, storageState: state };
+  const o = { config: cfg, adapter, mirror: mirrorWith(), active: idle };
+  const params = { ...good, session: SESSION, answers: [{ id: "signin", answer: "open the browser to sign in" }] };
+  const asks = [];
+  const early = await run("play", params, { ...o, execute: async (r) => { asks.push(r.prompt); return asks.length === 1 ? { status: "needs_login", message: "x", session: SESSION } : (writeFileSync(state, "{}"), { status: "needs_input", message: "q", questions: [{ id: "a", text: "q" }], session: SESSION }); } });
+  assert.equal(asks.length, 2); assert.match(asks[0], /KEEP THIS TURN OPEN/); assert.match(asks[0], /browser_wait_for/); assert.match(asks[1], /ended the turn before the runner could sign in/);
+  assert.equal(early.status, "needs_input"); // the second try saved the login
+  utimesSync(state, new Date(Date.now() - 3600_000), new Date(Date.now() - 3600_000)); // a login saved long before this turn does not count
+  const unsaved = await run("play", params, { ...o, execute: async () => ({ status: "needs_input", message: "q", questions: [{ id: "a", text: "q" }], session: SESSION }) });
+  assert.equal(unsaved.status, "needs_login"); assert.match(unsaved.message, /not saved/);
+  const first = await run("play", { ...good }, { ...o, execute: async (r) => { asks.push(r.prompt); return { status: "needs_login", message: "x" }; } });
+  assert.equal(first.status, "needs_login"); assert.match(asks.at(-1), /end the turn at once with status "needs_login"/);
 });

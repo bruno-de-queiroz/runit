@@ -99,8 +99,8 @@ export function PlayPage() {
     </div>
   );
   else if (mine && answer?.status === "needs_login") panel = (
-    <Notice tone="wait" title="Needs a login" detail={full(answer.login?.how ?? "Log in in the Chrome window that opened, then press Continue", answer.message)}
-      action={<><Button variant="primary" disabled={start.isPending} onClick={() => resume([{ id: "continue", answer: "continue" }])}>I have signed in, continue</Button>{startOver}</>} />
+    <Notice tone="wait" title="Needs a login" detail={full(answer.login?.how ?? "Press the button, sign in in the Chrome window that opens, and leave it open: the run goes on by itself once the app shows", answer.message)}
+      action={<><Button variant="primary" disabled={start.isPending} onClick={() => resume([{ id: "signin", answer: "open the browser to sign in" }])}>Open the browser to sign in</Button>{startOver}</>} />
   );
   else if (mine && answer?.status === "needs_input" && picking && a?.acs) panel = (
     <Notice tone="wait" title="Run these criteria?" detail={answer.message}>
