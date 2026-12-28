@@ -169,3 +169,11 @@ test("a run must name its session; env.cassette is text or left out, never null"
   const n = load(); n.env.cassette = null;
   assert.ok(validateRun(n).some((e) => e.includes("env.cassette")));
 });
+
+test("a parameter the cassette requires must be among env.params", () => {
+  const run = load();
+  run.env.params = [{ label: "Locale", value: "en" }];
+  assert.deepEqual(validateRun(run, { required: ["Locale"] }), []);
+  assert.ok(validateRun(run, { required: ["Project"] }).some((e) => e.includes('requires "Project"')));
+  assert.deepEqual(validateRun(run), []); // no cassette, nothing required
+});

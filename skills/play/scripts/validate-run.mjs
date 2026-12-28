@@ -7,7 +7,7 @@
 //  - warnings (never failures): a recorded clip with no timestamped step has no markers in runit or in the clip tags;
 //    a clip or screenshot not named after the run id can be mixed up with another run's files of the same ticket.
 // Usage: validate-run.mjs <run.json> [--downgrade]   (--downgrade rewrites invalid PASS to UNVERIFIABLE)
-import { NAME as CASSETTE_NAME } from "../../../lib/cassette.mjs";
+import { NAME as CASSETTE_NAME, requiredLabels } from "../../../lib/cassette.mjs";
 import { httpsUrl, PROVIDER } from "../../../lib/url.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { readConfig } from "../../../lib/config.mjs";
@@ -29,7 +29,8 @@ const fileRefs = (run) => [run?.video?.path, ...(run?.acs ?? []).flatMap((a) => 
 
 // `ticketLink`: the run was read from a ticket system, so it must say where (ticket.url) and what the system is (ticket.provider).
 // It is false only when the runner has no ticket system (the acceptance criteria came from text).
-export function validateRun(run, { ticketLink = false } = {}) {
+// `required`: the labels of the parameters the run's cassette marks required; each must be among env.params.
+export function validateRun(run, { ticketLink = false, required = [] } = {}) {
   const errors = [];
   const fail = (path, msg) => errors.push(`${path}: ${msg}`);
 
@@ -44,6 +45,7 @@ export function validateRun(run, { ticketLink = false } = {}) {
   if (!Array.isArray(params) || params.length > 8) fail("env.params", "must be an array of at most 8 { label, value } (an empty one when the cassette asks for nothing)");
   else params.forEach((x, i) => { if (!filled(x?.label) || !filled(x?.value) || x.label.length > 40 || x.value.length > 120 || /[\u0000-\u001f<>]/.test(x.label + x.value)) fail(`env.params[${i}]`, "needs a label (at most 40 characters) and a value (at most 120), plain text"); });
   if (Array.isArray(params) && new Set(params.map((x) => x?.label)).size !== params.length) fail("env.params", "a label appears twice");
+  for (const label of required) if (Array.isArray(params) && !params.some((x) => x?.label === label)) fail("env.params", `the cassette ${run.env.cassette} requires "${label}"`);
   const str = (v) => typeof v === "string";
   if (run?.env?.cassette !== undefined && !(str(run.env.cassette) && CASSETTE_NAME.test(run.env.cassette))) fail("env.cassette", "must be the name of the cassette used (lowercase letters, digits and \"-\") or left out");
   if (run?.ticket?.url != null && !(str(run.ticket.url) && httpsUrl(run.ticket.url))) fail("ticket.url", "must be an https link or left out");
@@ -169,7 +171,7 @@ if (isMain(import.meta.url)) {
     if (changed.length) writeFileSync(file, JSON.stringify(run, null, 2) + "\n");
     if (changed.length) console.log(`downgraded: ${changed.join(", ")}`);
   }
-  const errors = validateRun(run, { ticketLink: readConfig()?.ticketing?.kind !== "none" });
+  const errors = validateRun(run, { ticketLink: readConfig()?.ticketing?.kind !== "none", required: requiredLabels(run?.env?.cassette) });
   if (errors.length) {
     console.error(errors.map((e) => `- ${e}`).join("\n"));
     process.exit(1);

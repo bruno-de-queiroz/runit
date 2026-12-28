@@ -76,7 +76,7 @@ export function buildMarkers(run) {
 export function clipDetails(run) {
   return {
     ...(run.effort ? { RUNIT_EFFORT: JSON.stringify(run.effort) } : {}), // model and tokens of this clip's rehearsal and recording (effort.mjs --into)
-    RUNIT_ACS: JSON.stringify((run.acs ?? []).map((a) => ({ id: a.id, text: a.text ?? a.title ?? "", status: a.status, reason: a.reason ?? "", sourceQuote: a.sourceQuote ?? "", steps: (a.steps ?? []).length }))),
+    RUNIT_ACS: JSON.stringify((run.acs ?? []).map((a) => ({ id: a.id, text: a.text ?? "", status: a.status, reason: a.reason ?? "", sourceQuote: a.sourceQuote ?? "", steps: (a.steps ?? []).length }))),
     RUNIT_QUESTIONS: JSON.stringify((run.questions ?? []).map((q) => ({ id: q.id, severity: q.severity, text: q.text, ac: q.relatedAc ?? null, at: q.videoTimestamp ?? null }))),
   };
 }

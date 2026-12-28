@@ -27,9 +27,9 @@ export const Run = z.object({
 export type Run = z.infer<typeof Run>;
 export const Ticket = z.object({ key: z.string(), localPath: z.string(), runs: z.array(Run), error: z.string().optional() });
 export type Ticket = z.infer<typeof Ticket>;
-const Runs = z.object({ localDir: z.string(), loadedAt: z.string(), keys: z.array(Ticket) });
+const Runs = z.object({ keys: z.array(Ticket) });
 
-export const loadRuns = async (refresh = false) => Runs.parse(await api(`/api/runs${refresh ? "?refresh=1" : ""}`));
+export const loadRuns = async () => Runs.parse(await api("/api/runs"));
 
 // ---- counts and verdicts ----
 export const ORDER: Status[] = ["FAIL", "BLOCKED", "UNVERIFIABLE", "PASS", "NOT_RUN"];

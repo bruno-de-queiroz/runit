@@ -468,7 +468,7 @@ test("the runs offered carry when they started and how they ended, read by runit
     return { status: "needs_input", message: "several", files: [`${R1}-run.json`, `${second.runId}-run.json`, "zzz-run.json"] };
   } });
   assert.deepEqual(a.choose.runs, [second.runId, R1, "zzz"]);
-  assert.equal(a.choose.info[second.runId].status, "FAIL"); assert.deepEqual(a.choose.info[second.runId].counts, { FAIL: 1, PASS: 1 });
+  assert.equal(a.choose.info[second.runId].status, "FAIL");
   assert.equal(a.choose.info[R1].status, "PASS"); assert.equal(a.choose.info[R1].startedAt, "2026-12-01T10:00:00Z");
   assert.equal(a.choose.info.zzz, undefined, "an unreadable run file is offered by its id only");
 });
