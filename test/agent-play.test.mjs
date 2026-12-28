@@ -179,10 +179,10 @@ test("a host not on the allowed list is allowed only with the runner's confirmat
 test("the sign-in turn keeps the browser open, nudges once if the agent gives up early, and never believes a login that was not saved", async () => {
   const state = join(mkdtempSync(join(tmpdir(), "runit-state-")), "default.json"), cfg = { ...config, storageState: state };
   const o = { config: cfg, adapter, mirror: mirrorWith(), active: idle };
-  const params = { ...good, session: SESSION, answers: [{ id: "signin", answer: "open the browser to sign in" }] };
+  const params = { ...good, session: SESSION, answers: [{ id: "signin", answer: "open the browser to sign in" }, { id: "note", answer: "use the SSO button" }] };
   const asks = [];
   const early = await run("play", params, { ...o, execute: async (r) => { asks.push(r.prompt); return asks.length === 1 ? { status: "needs_login", message: "x", session: SESSION } : (writeFileSync(state, "{}"), { status: "needs_input", message: "q", questions: [{ id: "a", text: "q" }], session: SESSION }); } });
-  assert.equal(asks.length, 2); assert.match(asks[0], /KEEP THIS TURN OPEN/); assert.match(asks[0], /browser_wait_for/); assert.match(asks[1], /ended the turn before the runner could sign in/);
+  assert.equal(asks.length, 2); assert.match(asks[0], /KEEP THIS TURN OPEN/); assert.match(asks[0], /browser_wait_for/); assert.match(asks[0], /an extra message from the runner: "use the SSO button"/); assert.match(asks[1], /ended the turn before the runner could sign in/);
   assert.equal(early.status, "needs_input"); // the second try saved the login
   utimesSync(state, new Date(Date.now() - 3600_000), new Date(Date.now() - 3600_000)); // a login saved long before this turn does not count
   const unsaved = await run("play", params, { ...o, execute: async () => ({ status: "needs_input", message: "q", questions: [{ id: "a", text: "q" }], session: SESSION }) });

@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { z } from "zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../lib/api";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAgentStart, useAgentStop } from "../lib/agentActions";
 import { activeQuery, agentQuery, agentWatchedQuery, markAgentSeen, runsQuery, settingsQuery } from "../lib/queries";
 import { read, write } from "../lib/stored";
@@ -14,6 +13,8 @@ import { Text } from "../components/atoms/Text";
 import { CriteriaDecision } from "../components/molecules/CriteriaDecision";
 import { Notice } from "../components/molecules/Notice";
 import { Questions } from "../components/molecules/Questions";
+import { isStale, StaleRunNotice } from "../components/organisms/StaleRunNotice";
+import { MessageBox } from "../components/molecules/MessageBox";
 import { PlayInputs, type PlayBase } from "../components/organisms/PlayInputs";
 import { RunProgress } from "../components/organisms/RunProgress";
 
@@ -34,6 +35,7 @@ export function PlayPage() {
   const { data: a } = useQuery(activeQuery);
   const { data: runs } = useQuery(runsQuery);
   const { data: t, isPending } = useQuery(agentQuery);
+  const [note, setNote] = useState(""); // what the runner adds for the agent along with an answer
   const [off, setOff] = useState<ReadonlySet<string>>(new Set()); // criteria the runner unticked at the checkpoint
   const start = useAgentStart();
   const stop = useAgentStop();
@@ -50,7 +52,6 @@ export function PlayPage() {
   useEffect(() => { setOff(new Set()); }, [mine?.id]);
   // Once the server has the task (a start that fails keeps the form and its error), the page takes the ticket's own address.
   useEffect(() => { if (!routeKey && mine?.key && mine.state === "running") void navigate({ to: "/$key/play", params: { key: mine.key }, search: true, replace: true }); }, [routeKey, mine?.key, mine?.state]); // eslint-disable-line react-hooks/exhaustive-deps
-  const discard = useMutation({ mutationFn: () => api("/api/agent/marker", { method: "DELETE" }), onSuccess: () => void qc.invalidateQueries({ queryKey: ["active"] }) });
   if (isPending) return null;
 
   const key = routeKey ?? mine?.key;
@@ -58,13 +59,15 @@ export function PlayPage() {
   const go = (b: PlayBase, extra: Record<string, unknown> = {}) => start.mutate({ type: "play", params: { ...b, dryRun: true, ...extra } });
   // A marker nobody has touched for ten minutes while no task of this dashboard runs is an abandoned run (a restart dropped it): it can be discarded,
   // and a start for the same ticket replaces it.
-  const stale = !!a && !mine && Date.now() - Date.parse(a.updatedAt ?? a.startedAt) > 10 * 60_000;
+  const stale = isStale(a, !!mine);
   const begin = (b: PlayBase) => go(b, stale && a?.key === b.key ? { restart: true } : {});
   // The next turn of the same run: the agent's session, the runner's answers, and when the run began (the marker the skill wrote).
   const resume = (answers: { id: string; answer: string }[]) => {
     if (!base || !answer?.session) return;
     const since = a?.key === base.key ? a.startedAt : mine?.startedAt;
-    go(base, { session: answer.session, answers, ...(since ? { since } : {}) });
+    const said = note.trim();
+    setNote("");
+    go(base, { session: answer.session, answers: said ? [...answers, { id: "note", answer: said }] : answers, ...(since ? { since } : {}) });
   };
 
   // Abandon a run that is waiting for the runner: a fresh run with the same inputs (the server clears this ticket's old marker).
@@ -84,9 +87,7 @@ export function PlayPage() {
   const full = (head: string, tail?: string) => [head.trim().replace(/\.+$/, ""), tail?.trim()].filter(Boolean).join(". ");
 
   let panel: React.ReactNode = null;
-  if (running && mine) panel = <Notice tone="working" title="Working" detail={mine.events.at(-1) ?? ""} action={<Button variant="danger" disabled={stop.isPending} onClick={() => stop.mutate(mine.id)}>Stop</Button>}>
-    {mine.events.length > 1 && <ol className="m-0 grid max-h-48 list-none gap-1 overflow-auto p-0 text-mute">{mine.events.slice(0, -1).map((e, i) => <li key={i}>{e}</li>)}</ol>}
-  </Notice>;
+  if (running && mine) panel = <Notice tone="working" title="Working" detail={mine.events.at(-1) ?? ""} action={<Button variant="danger" disabled={stop.isPending} onClick={() => stop.mutate(mine.id)}>Stop</Button>} />;
   else if (mine && answer?.status === "done") panel = (
     <div className="grid gap-3">
       <Notice tone="ok" title="Dry run finished" detail={answer.message} action={<Button onClick={() => again(mine.id)}>Run it again</Button>} />
@@ -100,15 +101,15 @@ export function PlayPage() {
   );
   else if (mine && answer?.status === "needs_login") panel = (
     <Notice tone="wait" title="Needs a login" detail={full(answer.login?.how ?? "Press the button, sign in in the Chrome window that opens, and leave it open: the run goes on by itself once the app shows", answer.message)}
-      action={<><Button variant="primary" disabled={start.isPending} onClick={() => resume([{ id: "signin", answer: "open the browser to sign in" }])}>Open the browser to sign in</Button>{startOver}</>} />
+      action={<><Button variant="primary" disabled={start.isPending} onClick={() => resume([{ id: "signin", answer: "open the browser to sign in" }])}>Open the browser to sign in</Button>{startOver}</>}><MessageBox value={note} onChange={setNote} /></Notice>
   );
   else if (mine && answer?.status === "needs_input" && picking && a?.acs) panel = (
     <Notice tone="wait" title="Run these criteria?" detail={answer.message}>
-      <CriteriaDecision key={mine.id} acs={a.acs} off={off} busy={start.isPending}
+      <CriteriaDecision key={mine.id} extra={<MessageBox value={note} onChange={setNote} />} acs={a.acs} off={off} busy={start.isPending}
         onRun={(text) => resume([{ id: "run-criteria", answer: text }])} onChange={(what) => resume([{ id: "run-criteria", answer: `Change them: ${what}` }])}>{startOver}</CriteriaDecision>
     </Notice>
   );
-  else if (mine && answer?.status === "needs_input") panel = <Notice tone="wait" title={checkpoint ? "Run these criteria?" : "Needs your input"} detail={answer.message}><Questions key={mine.id} questions={answer.questions ?? []} onAnswer={resume}>{startOver}</Questions></Notice>;
+  else if (mine && answer?.status === "needs_input") panel = <Notice tone="wait" title={checkpoint ? "Run these criteria?" : "Needs your input"} detail={answer.message}><Questions key={mine.id} extra={<MessageBox value={note} onChange={setNote} />} questions={answer.questions ?? []} onAnswer={resume}>{startOver}</Questions></Notice>;
   else if (mine && answer) panel = <Notice tone="bad" title="The run stopped" detail={answer.message} action={<Button onClick={() => again(mine.id)}>Start again</Button>} />;
 
   if (!mine) return (
@@ -117,8 +118,7 @@ export function PlayPage() {
       <Text as="h2" tone="title">Play{key ? ` ${key}` : ""}</Text>
       <Text tone="muted">Start a dry run of the play skill from here. The agent reads the ticket, lists the acceptance criteria for you to confirm, then tests each journey in a browser.</Text>
       {error && <Notice tone="bad" title="Could not do that" detail={error} />}
-      {stale && a && <Notice tone="wait" title={`A run of ${a.key} was left unfinished`} detail="Nothing on this dashboard is running it any more, and it has not moved for a while. Discard it to start a new run." action={<Button variant="danger" disabled={discard.isPending} onClick={() => discard.mutate()}>Discard it</Button>} />}
-      {discard.error && <Notice tone="bad" title="Could not discard it" detail={discard.error.message} />}
+      {stale && a && <StaleRunNotice a={a} />}
       <PlayInputs key={key ?? "new"} ticketKey={routeKey} settings={settings} busy={start.isPending} cassette={cassette} onCassette={pickCassette} onStart={begin} />
     </div>
   );
