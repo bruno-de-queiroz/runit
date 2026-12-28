@@ -5,12 +5,13 @@ import { cassetteMatchQuery, cassettesQuery } from "../../lib/queries";
 import type { CassetteInfo, Settings } from "../../lib/types";
 import { useDebounced } from "../../lib/useDebounced";
 import { Button } from "../atoms/Button";
+import { Checkbox } from "../atoms/Checkbox";
 import { Input } from "../atoms/Input";
 import { Select } from "../atoms/Select";
 import { Text } from "../atoms/Text";
 import { Field } from "../molecules/Field";
 
-export type PlayBase = { key: string; env: string; journeys: string[]; cassette?: string; params?: Record<string, string | string[]> };
+export type PlayBase = { key: string; env: string; journeys: string[]; cassette?: string; params?: Record<string, string | string[]>; allowHost?: true };
 const AUTO = "__auto";
 // The same rules the server applies (lib/agent/tasks.mjs), so a start it would refuse says why here instead.
 const PLAIN = /^[\p{L}\p{N}][\p{L}\p{N} _.&()-]{0,59}$/u, KEY = /^\w[\w.-]*$/;
@@ -18,6 +19,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(
 const list = (v: string) => v.split(",").map((t) => t.trim()).filter(Boolean);
 
 // What the runner typed for a parameter (a name like "constructor" must not read the object's own methods).
+const hostOf = (url: string) => { try { return new URL(url).hostname; } catch { return url; } };
 const given = (extra: Record<string, string>, name: string) => (Object.hasOwn(extra, name) ? extra[name] ?? "" : "").trim();
 
 // Before a play run starts: the three things every run has (the ticket, the environment, the journeys) and whatever the cassette that fits asks for.
@@ -25,10 +27,10 @@ const given = (extra: Record<string, string>, name: string) => (Object.hasOwn(ex
 export function PlayInputs({ ticketKey, settings, busy, cassette, onCassette, onStart }: { ticketKey?: string; settings: Settings | undefined; busy: boolean; cassette: string; onCassette: (name: string) => void; onStart: (base: PlayBase) => void }) {
   const { data: all } = useQuery(cassettesQuery);
   const form = useForm({
-    defaultValues: { key: ticketKey ?? "", env: "", journeys: "", extra: {} as Record<string, string> },
+    defaultValues: { key: ticketKey ?? "", env: "", journeys: "", extra: {} as Record<string, string>, confirmHost: false },
     onSubmit: ({ value }) => {
       const params = Object.fromEntries(inputs.flatMap((d) => { const raw = given(value.extra, d.name); return raw ? [[d.name, d.list ? list(raw) : raw] as const] : []; }));
-      onStart({ key: value.key.trim(), env: value.env.trim(), journeys: list(value.journeys), ...(cassette ? { cassette } : {}), ...(Object.keys(params).length ? { params } : {}) });
+      onStart({ key: value.key.trim(), env: value.env.trim(), journeys: list(value.journeys), ...(cassette ? { cassette } : {}), ...(Object.keys(params).length ? { params } : {}), ...(value.confirmHost && match?.allowed === false ? { allowHost: true as const } : {}) });
     },
   });
   const values = useStore(form.store, (s) => s.values);
@@ -46,7 +48,7 @@ export function PlayInputs({ ticketKey, settings, busy, cassette, onCassette, on
     if (!KEY.test(values.key.trim())) return "That is not a ticket key.";
     if (!/^https?:\/\//.test(envText)) return "Give the environment as an address that starts with https://.";
     if (matchFailed) return "The environment could not be checked. Try again in a moment.";
-    if (match?.allowed === false) return "This environment is not on the allowed list. Add it with /runit:setup first.";
+    if (match?.allowed === false && !values.confirmHost) return "Confirm that this is a test environment to allow it.";
     if (match?.kind === "never") return "This host must never be tested.";
     if (settled === "tie") return "Several cassettes fit this environment: choose one.";
     if (cassette && !chosen) return "That cassette is not available.";
@@ -67,7 +69,15 @@ export function PlayInputs({ ticketKey, settings, busy, cassette, onCassette, on
     <form className="grid gap-1" autoComplete="off" onSubmit={(e) => { e.preventDefault(); void form.handleSubmit(); }}>
       <div className="divide-y divide-line">
         {text("key", "Ticket", "The ticket key", "e.g. ABC-123")}
-        {text("env", "Environment", settings && !settings.allowedHosts.length ? "No test environment is allowed yet: add one with /runit:setup first" : "The test environment to open", "https://")}
+        {text("env", "Environment", "The test environment to open", "https://")}
+        {match?.allowed === false && (
+          <form.Field name="confirmHost">{(f) => (
+            <Field layout="row" label="Allow this host" hint="runit only runs against hosts you allowed">
+              <label className="flex items-start gap-2"><Checkbox label="This is a test environment" checked={f.state.value} onChange={f.handleChange} />
+                <Text>This is a test environment (never production or real customer data). Allow <b>{hostOf(envText)}</b> from now on.</Text></label>
+            </Field>
+          )}</form.Field>
+        )}
         <Field layout="row" label="Cassette" hint={note}>
           <Select label="Cassette" value={cassette || AUTO} onChange={(v) => onCassette(v === AUTO ? "" : v)}
             options={[{ value: AUTO, label: "Match by the environment" }, ...(all ?? []).filter((c) => c.valid).map((c) => ({ value: c.name, label: c.version !== null ? `${c.name} v${c.version}` : c.name }))]} />

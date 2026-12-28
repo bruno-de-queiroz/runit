@@ -161,3 +161,17 @@ test("a play is refused when the cassettes cannot be read, so the never-test lis
   const r = await runTask("play", good, { config, adapter, mirror, active: idle, execute: never, cassettes: () => { throw new Error("sources.json is not valid"); } });
   assert.equal(r.status, "failed"); assert.match(r.message, /never-test list/);
 });
+
+test("a host not on the allowed list is allowed only with the runner's confirmation, and only once the run really starts", async () => {
+  const env = "https://new.example.test/p", mirror = mirrorWith(), added = [];
+  const o = { config, adapter, mirror, active: idle, allow: async (h) => { added.push(h); } };
+  assert.match((await run("play", { ...good, env }, { ...o, execute: never })).message, /not on the allowed list: confirm/);
+  assert.match((await run("play", { ...good, env, allowHost: "yes" }, { ...o, execute: never })).message, /confirm/); // only a real true counts
+  assert.deepEqual(added, []);
+  await run("play", { ...good, env, allowHost: true }, { ...o, execute: async () => ({ status: "needs_input", message: "q", questions: [{ id: "a", text: "q" }] }) });
+  assert.deepEqual(added, ["new.example.test"]);
+  await run("play", { ...good, allowHost: true }, { ...o, execute: async () => ({ status: "failed", message: "x" }) });
+  assert.deepEqual(added, ["new.example.test"]); // an allowed host needs no change
+  await run("play", { ...good, env, allowHost: true }, { ...o, active: () => ({ key: "ABC-2", phase: "testing" }), execute: never });
+  assert.deepEqual(added, ["new.example.test"]); // a refused run changes nothing
+});

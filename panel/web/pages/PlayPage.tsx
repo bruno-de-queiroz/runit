@@ -50,6 +50,7 @@ export function PlayPage() {
   useEffect(() => { setOff(new Set()); }, [mine?.id]);
   // Once the server has the task (a start that fails keeps the form and its error), the page takes the ticket's own address.
   useEffect(() => { if (!routeKey && mine?.key && mine.state === "running") void navigate({ to: "/$key/play", params: { key: mine.key }, search: true, replace: true }); }, [routeKey, mine?.key, mine?.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  const discard = useMutation({ mutationFn: () => api("/api/agent/marker", { method: "DELETE" }), onSuccess: () => void qc.invalidateQueries({ queryKey: ["active"] }) });
   if (isPending) return null;
 
   const key = routeKey ?? mine?.key;
@@ -58,7 +59,6 @@ export function PlayPage() {
   // A marker nobody has touched for ten minutes while no task of this dashboard runs is an abandoned run (a restart dropped it): it can be discarded,
   // and a start for the same ticket replaces it.
   const stale = !!a && !mine && Date.now() - Date.parse(a.updatedAt ?? a.startedAt) > 10 * 60_000;
-  const discard = useMutation({ mutationFn: () => api("/api/agent/marker", { method: "DELETE" }), onSuccess: () => void qc.invalidateQueries({ queryKey: ["active"] }) });
   const begin = (b: PlayBase) => go(b, stale && a?.key === b.key ? { restart: true } : {});
   // The next turn of the same run: the agent's session, the runner's answers, and when the run began (the marker the skill wrote).
   const resume = (answers: { id: string; answer: string }[]) => {
