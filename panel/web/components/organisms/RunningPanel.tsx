@@ -14,7 +14,7 @@ export function RunningPanel({ known }: { known: (key: string) => boolean }) {
   return (
     <div className="mx-auto grid max-w-3xl gap-5 py-6">
       <Text as="h2" tone="title">{a ? "In progress" : "Nothing is running"}</Text>
-      <Text tone="muted">{a ? "An agent is testing this ticket in the browser right now. The results appear in the ticket when the run ends; this page updates by itself." : <>No run is active on this machine. Start one in a Claude Code session with <code className="font-mono">/runit:play &lt;KEY&gt;</code>, or start a dry run from the <Link to="/play" className="font-medium">Play page</Link>, and it shows up here.</>}</Text>
+      <Text tone="muted">{a ? (isStale(a, false) ? "This run stopped reporting a while ago." : "An agent is testing this ticket in the browser right now. The results appear in the ticket when the run ends; this page updates by itself.") : <>No run is active on this machine. Start one in a Claude Code session with <code className="font-mono">/runit:play &lt;KEY&gt;</code>, or start a dry run from the <Link to="/play" className="font-medium">Play page</Link>, and it shows up here.</>}</Text>
       {a && isStale(a, false) && <StaleRunNotice a={a} />}
       <RunProgress at={at} a={a} known={known} />
       {a && <Text tone="small">A run that stops reporting for two hours is treated as ended, so a crashed run does not stay here forever.</Text>}
