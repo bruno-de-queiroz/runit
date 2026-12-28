@@ -12,7 +12,7 @@ export function useAgentTask(open: boolean, onDone?: () => void) {
   const qc = useQueryClient();
   const [follow, setFollow] = useState<string | null>(null);
   const read = useQuery({ ...agentQuery, enabled: follow !== null || open });
-  const running = read.data?.state === "running" ? read.data.id : null;
+  const running = read.data?.state === "running" && read.data.type !== "play" ? read.data.id : null; // a dry run has its own page
   // Only an open dialog picks up a running task; a closed one (still mounted) must not claim its outcome.
   useEffect(() => { if (open && running && follow === null) setFollow(running); }, [open, running, follow]);
   useEffect(() => { if (!open || !follow) return; qc.setQueryData(agentWatchedQuery.queryKey, follow); return () => { qc.setQueryData(agentWatchedQuery.queryKey, null); }; }, [open, follow]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { z } from "zod";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../lib/api";
 import { useAgentStart, useAgentStop } from "../lib/agentActions";
 import { activeQuery, agentQuery, agentWatchedQuery, markAgentSeen, runsQuery, settingsQuery } from "../lib/queries";
 import { read, write } from "../lib/stored";
@@ -54,11 +55,16 @@ export function PlayPage() {
   const key = routeKey ?? mine?.key;
   const base: PlayBase | null = mine?.inputs ?? null; // kept by the server with the task, so any tab can answer
   const go = (b: PlayBase, extra: Record<string, unknown> = {}) => start.mutate({ type: "play", params: { ...b, dryRun: true, ...extra } });
-  const begin = (b: PlayBase) => go(b);
+  // A marker nobody has touched for ten minutes while no task of this dashboard runs is an abandoned run (a restart dropped it): it can be discarded,
+  // and a start for the same ticket replaces it.
+  const stale = !!a && !mine && Date.now() - Date.parse(a.updatedAt ?? a.startedAt) > 10 * 60_000;
+  const discard = useMutation({ mutationFn: () => api("/api/agent/marker", { method: "DELETE" }), onSuccess: () => void qc.invalidateQueries({ queryKey: ["active"] }) });
+  const begin = (b: PlayBase) => go(b, stale && a?.key === b.key ? { restart: true } : {});
   // The next turn of the same run: the agent's session, the runner's answers, and when the run began (the marker the skill wrote).
   const resume = (answers: { id: string; answer: string }[]) => {
     if (!base || !answer?.session) return;
-    go(base, { session: answer.session, answers, ...(a?.startedAt ? { since: a.startedAt } : {}) });
+    const since = a?.key === base.key ? a.startedAt : mine?.startedAt;
+    go(base, { session: answer.session, answers, ...(since ? { since } : {}) });
   };
 
   // Abandon a run that is waiting for the runner: a fresh run with the same inputs (the server clears this ticket's old marker).
@@ -111,6 +117,8 @@ export function PlayPage() {
       <Text as="h2" tone="title">Play{key ? ` ${key}` : ""}</Text>
       <Text tone="muted">Start a dry run of the play skill from here. The agent reads the ticket, lists the acceptance criteria for you to confirm, then tests each journey in a browser.</Text>
       {error && <Notice tone="bad" title="Could not do that" detail={error} />}
+      {stale && a && <Notice tone="wait" title={`A run of ${a.key} was left unfinished`} detail="Nothing on this dashboard is running it any more, and it has not moved for a while. Discard it to start a new run." action={<Button variant="danger" disabled={discard.isPending} onClick={() => discard.mutate()}>Discard it</Button>} />}
+      {discard.error && <Notice tone="bad" title="Could not discard it" detail={discard.error.message} />}
       <PlayInputs key={key ?? "new"} ticketKey={routeKey} settings={settings} busy={start.isPending} cassette={cassette} onCassette={pickCassette} onStart={begin} />
     </div>
   );

@@ -27,6 +27,7 @@ export function cleanPatch(patch) {
   if ("params" in out) out.params = (Array.isArray(out.params) ? out.params : []).slice(0, 8).map((p) => ({ label: text(p?.label, 40), value: text(p?.value, 120) })).filter((p) => p.label && p.value);
   if ("env" in out) out.env = /^https?:\/\//i.test(out.env ?? "") ? text(out.env, 300) : "";
   if ("acs" in out) out.acs = (Array.isArray(out.acs) ? out.acs : []).slice(0, 100).map((a) => ({ id: text(a?.id, 20), text: text(a?.text, 300), ...(a?.journey ? { journey: text(a.journey, 80) } : {}), ...(typeof a?.confidence === "number" && a.confidence >= 0 && a.confidence <= 1 ? { confidence: Math.round(a.confidence * 100) / 100 } : {}), ...(STATUSES.includes(a?.status) ? { status: a.status } : {}) })).filter((a) => a.id);
+  delete out.replace;
   return out;
 }
 export const MAX_AGE_MS = 2 * 60 * 60 * 1000;
@@ -46,6 +47,8 @@ export function setActive(patch, file = activeFile(), now = Date.now()) {
   if (patch.phase && !PHASES.includes(patch.phase)) return { ok: false, problem: `--phase must be one of ${PHASES.join(", ")}` };
   const prev = readActive(file, now);
   const same = prev && prev.key === patch.key;
+  // One run at a time: another ticket's live marker is not taken over silently (clear it, or pass --replace when it is abandoned).
+  if (prev && !same && !patch.replace) return { ok: false, problem: `a run of ${prev.key} is in progress (marker updated ${prev.updatedAt}): finish it with "active-run.mjs clear", or pass --replace if it was abandoned` };
   const next = {
     ...(same ? prev : { startedAt: new Date(now).toISOString() }),
     ...Object.fromEntries(Object.entries(cleanPatch(patch)).filter(([, v]) => v != null && v !== "")),
@@ -86,11 +89,11 @@ if (isMain(import.meta.url)) {
     let acs = null;
     if (opt("--acs-file")) { try { acs = JSON.parse(readFileSync(expand(opt("--acs-file")), "utf8")); } catch (e) { console.error(`--acs-file: ${e.message}`); process.exit(2); } }
     const params = rest.flatMap((x, i) => (x === "--param" && rest[i + 1] ? [rest[i + 1]] : [])).map((kv) => { const at = kv.indexOf("="); if (at < 1 || at === kv.length - 1) { console.error(`--param needs Label=value, got "${kv}"`); process.exit(2); } return { label: kv.slice(0, at), value: kv.slice(at + 1) }; });
-    const patch = { ...(rest.includes("--confirmed") ? { confirmedAt: new Date().toISOString() } : {}), key: opt("--key"), runId: opt("--run-id"), journey: opt("--journey"), phase: opt("--phase"), title: opt("--title"), env: opt("--env"), ...(params.length ? { params } : {}), ...(acs ? { acs } : {}) };
+    const patch = { ...(rest.includes("--confirmed") ? { confirmedAt: new Date().toISOString() } : {}), key: opt("--key"), runId: opt("--run-id"), journey: opt("--journey"), ...(rest.includes("--replace") ? { replace: true } : {}), phase: opt("--phase"), title: opt("--title"), env: opt("--env"), ...(params.length ? { params } : {}), ...(acs ? { acs } : {}) };
     const file = opt("--file") ?? activeFile(), gap = testingGap(patch, file);
     if (gap) { console.error(gap); process.exit(2); }
     const r = setActive(patch, file);
     if (!r.ok) { console.error(r.problem); process.exit(2); }
     if (patch.phase === "publishing") console.log("Publishing starts here: the test browser must be closed first (browser_close). Close it now if it is still open.");
-  } else { console.error("usage: active-run.mjs set --key K [--run-id R] [--journey J] [--phase P] [--title T] [--env URL] [--param Label=value]... [--acs-file F] [--confirmed] | clear [--unpublished]"); process.exit(2); }
+  } else { console.error("usage: active-run.mjs set --key K [--run-id R] [--journey J] [--phase P] [--title T] [--env URL] [--param Label=value]... [--acs-file F] [--confirmed] [--replace] | clear [--unpublished]"); process.exit(2); }
 }

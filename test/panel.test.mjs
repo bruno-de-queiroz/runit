@@ -365,6 +365,8 @@ test("the cassette list is read only and holds no paths: name, origin, version, 
   assert.equal(one.kind, "one"); assert.deepEqual(one.cassettes.map((c) => c.name), ["mc"]);
   assert.equal((await get("/api/cassettes/match?env=" + encodeURIComponent("https://nothing.test"))).kind, "none");
   assert.equal((await get("/api/cassettes/match?env=nonsense")).kind, "none");
+  assert.equal((await get("/api/cassettes/match?env=nonsense")).allowed, null); // not an address: nothing to allow
+  assert.equal(typeof one.allowed, "boolean");
   all.push(other);
   assert.equal((await get("/api/cassettes/match?env=" + encodeURIComponent("https://mc.eu.example.com/p"))).kind, "tie");
   srv.close();

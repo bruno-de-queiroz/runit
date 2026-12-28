@@ -16,7 +16,7 @@ export function RunActions({ ticket, run, inRun }: { ticket: Ticket; run: Run; i
     <div className="flex flex-wrap items-center gap-2">
       <Button onClick={() => setDialog("summary")}>Summary</Button>
       {onlyRemote(run) && remote?.url && <Button onClick={() => setDialog("restore")}>Restore deleted files</Button>}
-      {localFiles(run).length > 0 && <Button variant="dangerQuiet" onClick={() => setDialog("free")}>Delete</Button>}
+      {(!onlyRemote(run) || localFiles(run).length > 0) && <Button variant="dangerQuiet" onClick={() => setDialog("free")}>Delete</Button>}
       <SummaryDialog open={dialog === "summary"} onClose={close} ticketKey={ticket.key} inRun={inRun} />
       <AgentDialog open={dialog === "restore"} onClose={close} title="Restore deleted files" label="Restore" description="An agent on this machine fetches the clip and screenshots from the remote copy and runit imports them, so this page plays them again."
         request={() => ({ type: "restore", params: { key: ticket.key, runs: [run.runId] } })} />

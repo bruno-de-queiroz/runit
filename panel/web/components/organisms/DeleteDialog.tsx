@@ -44,18 +44,18 @@ export function DeleteDialog({ open, onClose, tickets, runId, onDone }: { open: 
 
   const what = runId ? "this run" : "the picked tickets";
   return (
-    <Modal open={open} onClose={onClose} title="Delete" actions={<Button variant="danger" disabled={state.pending || !ack || !(safe || (risk && risky))} onClick={() => void go()}>{state.pending ? "Working…" : "Delete"}</Button>}>
+    <Modal open={open} onClose={onClose} title={tickets.length === 1 ? `Delete ${tickets[0]?.key ?? ""}` : `Delete ${plural(tickets.length, "ticket")}`} actions={<Button variant="danger" disabled={state.pending || !ack || !(safe || (risk && risky))} onClick={() => void go()}>{state.pending ? "Working…" : "Delete"}</Button>}>
       <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="sr-only">What to delete</legend>
         <Radio name="free-mode" value="local" checked={!entry} onChange={pick} label="Local files only" help="The clips and screenshots. The run files and summaries stay." />
         <Radio name="free-mode" value="entry" checked={entry} onChange={pick} label={runId ? "The ticket's whole local entry" : "The whole local entry"} help="Run files, clips, screenshots, summaries and markers." />
       </fieldset>
       <Text>{entry
-        ? safe ? `${plural(safe, "ticket")} fully held remotely: the whole local entry (${plural(rolled(safeTickets), "run")} with their files, summaries and markers) will be deleted. Summaries exist only on this machine.` : `Nothing in ${what} is fully held remotely.`
-        : safe ? `${plural(safe, "run")} held remotely: ${plural(files(safeRuns), "local file")} (clips and screenshots) will be deleted, and runit will link to the remote copies. The run files and summaries stay.` : `Nothing in ${what} is held remotely, or it has no local files.`}</Text>
+        ? safe ? `${plural(safe, "ticket")} fully held remotely: the whole local entry (${plural(rolled(safeTickets), "journey run")} with their files, summaries and markers) will be deleted. Summaries exist only on this machine.` : `Nothing in ${what} is fully held remotely, so only the red box below can delete it.`
+        : safe ? `${plural(safe, "journey run")} held remotely: ${plural(files(safeRuns), "local file")} (clips and screenshots) will be deleted, and runit will link to the remote copies. The run files and summaries stay.` : runs.length ? `Nothing in ${what} is held remotely, so only the red box below can delete it.` : `${what[0]?.toUpperCase()}${what.slice(1)} has no local clips or screenshots to delete. Choose the whole entry to remove its run files.`}</Text>
       {risky > 0 && <label className="flex items-start gap-3 rounded-lg border border-fail p-3 text-fail"><Checkbox label="Also delete what is not held remotely" checked={risk} onChange={setRisk} />
         <span>{entry ? `${plural(riskyTickets.length, "ticket")} ${riskyTickets.length === 1 ? "has" : "have"} runs that are not held remotely: ${names(riskyTickets.map((t) => t.key))}. Also delete their whole entries. Run files and summaries would exist nowhere else.`
-          : `${plural(riskyRuns.length, "run")} not (fully) held remotely: ${names(riskyRuns.map(({ r }) => r.runId))}. Also delete ${plural(files(riskyRuns), "local file")} of ${riskyRuns.length === 1 ? "this run" : "these runs"}. They would be gone for good.`}</span></label>}
-      <label className="flex items-start gap-3"><Checkbox label="I understand" checked={ack} onChange={setAck} /><span>I understand that once deleted, these will only be available remotely.</span></label>
+          : `${plural(riskyRuns.length, "journey run")} not (fully) held remotely: ${names(riskyRuns.map(({ r }) => r.runId))}. Also delete ${plural(files(riskyRuns), "local file")} of ${riskyRuns.length === 1 ? "this run" : "these runs"}. They would be gone for good.`}</span></label>}
+      <label className="flex items-start gap-3"><Checkbox label="I understand" checked={ack} onChange={setAck} /><span>{risk && risky ? "I understand that what is not held remotely will be gone for good." : "I understand that once deleted, these will only be available from the remote copy."}</span></label>
       {state.status && <Text tone="muted" role="status">{state.status}</Text>}{state.error && <Text tone="error" role="alert">{state.error}</Text>}
     </Modal>
   );

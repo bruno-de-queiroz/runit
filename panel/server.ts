@@ -11,10 +11,11 @@ import { inputsOf, listCassettes, matchCassette } from "../lib/cassette.mjs";
 import { loadLocal } from "../lib/listing.mjs";
 import { dashboardFile, expand, mirrorDir, tilde } from "../lib/home.mjs";
 import { freeEntry, freeRunFiles } from "../lib/mirror.mjs";
-import { readActive } from "../skills/play/scripts/active-run.mjs";
+import { clearActive, readActive } from "../skills/play/scripts/active-run.mjs";
 import { isMain } from "../lib/is-main.mjs";
 import { pluginVersion } from "../lib/version.mjs";
 import { readConfig } from "../lib/config.mjs";
+import { hostAllowed } from "../lib/doctor.mjs";
 import { adapterFor } from "../lib/agent/index.mjs";
 import { createAgentRunner } from "../lib/agent/runner.mjs";
 import { saveSettings, settingsView } from "../lib/settings.mjs";
@@ -23,11 +24,12 @@ type Json = (body: unknown, code?: number, extra?: Record<string, string>) => vo
 type Listing = { runs: { localPath: string }[]; media: Map<string, { path: string; name: string }>; at: number };
 // What lib/*.mjs is given and returns, as far as the server uses it (the libraries stay plain JS).
 type Loose = (...a: never[]) => unknown;
+const STALE_MS = 10 * 60_000;
 export type PanelOptions = {
-  localDir?: string; loadLocalRuns?: (dir: string) => Promise<Omit<Listing, "at">>; active?: () => unknown; config?: () => unknown;
+  localDir?: string; loadLocalRuns?: (dir: string) => Promise<Omit<Listing, "at">>; active?: () => unknown; clear?: () => void; config?: () => unknown;
   adapter?: (config: unknown) => unknown; runTask?: Loose; cassettes?: () => { name: string; origin: string; errors: string[]; header?: { version?: unknown; match?: { hosts?: unknown } } }[]; save?: (patch: Record<string, unknown>) => Promise<unknown> | unknown;
 };
-type AgentRunner = { view(): unknown; start(type: string, params: object): { ok: true; view: unknown } | { ok: false; status: number; error: string }; cancel(id: string): { ok: true; view: unknown } | { ok: false; status: number; error: string } };
+type AgentRunner = { view(): { state?: string } | null; start(type: string, params: object): { ok: true; view: unknown } | { ok: false; status: number; error: string }; cancel(id: string): { ok: true; view: unknown } | { ok: false; status: number; error: string } };
 const makeAgent = createAgentRunner as unknown as (o: Record<string, unknown>) => AgentRunner;
 const say = (e: unknown) => String((e as Error)?.message ?? e).split("\n")[0];
 const ASSET: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
@@ -38,7 +40,7 @@ const LOCAL_HOST = /^(127\.0\.0\.1|localhost)(:\d+)?$/;
 type CassetteItem = ReturnType<NonNullable<PanelOptions["cassettes"]>>[number];
 const cassetteView = (c: CassetteItem) => ({ name: c.name, origin: c.origin, version: c.header?.version ?? null, hosts: Array.isArray(c.header?.match?.hosts) ? (c.header.match.hosts as unknown[]).filter((h) => typeof h === "string") : [], valid: c.errors.length === 0, inputs: inputsOf(c) });
 
-export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal as PanelOptions["loadLocalRuns"] & {}, active = readActive as () => unknown, config = readConfig as () => unknown, adapter = adapterFor as (c: unknown) => unknown, runTask, cassettes = listCassettes as NonNullable<PanelOptions["cassettes"]>, save = saveSettings as NonNullable<PanelOptions["save"]> }: PanelOptions = {}): Server {
+export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal as PanelOptions["loadLocalRuns"] & {}, active = readActive as () => unknown, clear = clearActive as () => void, config = readConfig as () => unknown, adapter = adapterFor as (c: unknown) => unknown, runTask, cassettes = listCassettes as NonNullable<PanelOptions["cassettes"]>, save = saveSettings as NonNullable<PanelOptions["save"]> }: PanelOptions = {}): Server {
   let local: Listing | null = null;
   const token = randomBytes(24).toString("hex"); // per server start; only this page can read it (a cross-site page cannot read our responses)
   const readLocal = async (force?: boolean): Promise<Listing> => {
@@ -88,6 +90,15 @@ export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal 
       await readLocal(true);
       const r = agent.start(body.type as string, body.params && typeof body.params === "object" ? body.params : {});
       return r.ok ? json({ task: r.view }, 202) : json({ error: r.error }, r.status);
+    }
+    // Discard the marker of a run nobody is driving any more (the dashboard restarted, the page was closed). Never while a task runs here,
+    // and never for a marker updated in the last ten minutes: a session in a terminal keeps it fresh.
+    if (req.method === "DELETE" && url.pathname === "/api/agent/marker") {
+      if (agent.view()?.state === "running") return json({ error: "an agent task is running" }, 409);
+      const a = active() as { updatedAt?: string } | null;
+      if (a && Date.now() - Date.parse(a.updatedAt ?? "") < STALE_MS) return json({ error: "that run was active a moment ago; stop it where it runs" }, 409);
+      clear();
+      return json({ ok: true });
     }
     const m = url.pathname.match(/^\/api\/agent\/([\w-]+)$/);
     if (req.method === "DELETE" && m) { const r = agent.cancel(m[1]); return r.ok ? json({ task: r.view }) : json({ error: r.error }, r.status); }
@@ -165,7 +176,8 @@ export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal 
       // Which cassette fits an environment (by its host only, as the run does): one, a tie to choose from, none, or never.
       if (url.pathname === "/api/cassettes/match") {
         const m = matchCassette(url.searchParams.get("env") ?? "", cassettes() as Parameters<typeof matchCassette>[1], url.searchParams.get("cassette") ?? "");
-        return json({ kind: m.kind, cassettes: m.best.map(cassetteView) }, 200, { "cache-control": "no-store" });
+        const env = url.searchParams.get("env") ?? "";
+        return json({ kind: m.kind, allowed: m.host ? hostAllowed(env, ((config() as { allowedHosts?: string[] } | null)?.allowedHosts) ?? []) : null, cassettes: m.best.map(cassetteView) }, 200, { "cache-control": "no-store" });
       }
       if (url.pathname === "/api/settings") return settingsRoute(req, res, json);
       if (url.pathname === "/api/agent" || url.pathname.startsWith("/api/agent/")) return agentRoute(req, res, url, json);

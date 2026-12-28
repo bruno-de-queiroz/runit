@@ -19,7 +19,7 @@ export const AgentAnswer = z.object({
 export type AgentAnswer = z.infer<typeof AgentAnswer>;
 
 export const AgentTask = z.object({
-  id: z.string(), type: z.string(), key: z.string().optional(), inputs: z.object({ key: z.string(), env: z.string(), journeys: z.array(z.string()), cassette: z.string().optional(), params: z.record(z.string(), z.union([z.string(), z.array(z.string())])).optional() }).optional(), state: z.enum(["running", "finished"]), events: z.array(z.string()), answer: AgentAnswer.nullable(),
+  id: z.string(), type: z.string(), key: z.string().optional(), inputs: z.object({ key: z.string(), env: z.string(), journeys: z.array(z.string()), cassette: z.string().optional(), params: z.record(z.string(), z.union([z.string(), z.array(z.string())])).optional() }).optional(), startedAt: z.string().optional(), state: z.enum(["running", "finished"]), events: z.array(z.string()), answer: AgentAnswer.nullable(),
 });
 export type AgentTask = z.infer<typeof AgentTask>;
 
@@ -34,7 +34,7 @@ export type Settings = z.infer<typeof Settings>;
 // The run being tested right now (written by the skill), and the phases it goes through.
 export const Active = z.object({
   key: z.string(), runId: z.string().optional(), journey: z.string().optional(), env: z.string().optional(), params: z.array(z.object({ label: z.string(), value: z.string() })).optional(),
-  title: z.string().optional(), phase: z.string(), startedAt: z.string(),
+  title: z.string().optional(), phase: z.string(), startedAt: z.string(), updatedAt: z.string().optional(),
   acs: z.array(z.object({ id: z.string(), text: z.string(), journey: z.string().optional(), status: Status.optional(), confidence: z.number().optional() })).optional(),
 }).nullable();
 export type Active = z.infer<typeof Active>;
@@ -51,5 +51,5 @@ const Cassette = z.object({ name: z.string(), origin: z.string(), version: z.uni
 export const Cassettes = z.object({ cassettes: z.array(Cassette) });
 export type CassetteInfo = z.infer<typeof Cassette>;
 // Which cassette fits an environment: one, a tie to choose from, none, never (the host must not be tested), or a name that is unknown / not valid.
-export const CassetteMatch = z.object({ kind: z.enum(["one", "tie", "none", "never", "unknown", "invalid"]), cassettes: z.array(Cassette) });
+export const CassetteMatch = z.object({ kind: z.enum(["one", "tie", "none", "never", "unknown", "invalid"]), allowed: z.boolean().nullable().optional(), cassettes: z.array(Cassette) });
 export type CassetteMatch = z.infer<typeof CassetteMatch>;

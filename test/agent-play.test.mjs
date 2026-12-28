@@ -146,3 +146,18 @@ test("the cassette decides what else a run needs: defaults, required values, a c
   assert.match(none.req.prompt, /no cassette matched/); assert.doesNotMatch(none.req.prompt, /Project|Team|Locale/);
   assert.match((await asked({ ...good, env: "https://elsewhere.example.test/", params: { project: "x" } }, [mc])).a.message, /no cassette does not ask|does not ask for "project"/);
 });
+
+test("another task cannot start while a dry run waits for the runner; a new dry run can", async () => {
+  const r = createAgentRunner({ getConfig: () => config, getAdapter: () => adapter, run: async () => ({ status: "needs_input", message: "ok", questions: [] }) });
+  assert.equal(r.start("play", { key: KEY }).ok, true);
+  await new Promise((res) => setTimeout(res, 20));
+  const refused = r.start("import", { link: "https://x.example/f" });
+  assert.equal(refused.ok, false); assert.equal(refused.status, 409);
+  assert.equal(r.start("play", { key: KEY }).ok, true);
+});
+
+test("a play is refused when the cassettes cannot be read, so the never-test list is never skipped", async () => {
+  const mirror = mirrorWith();
+  const r = await runTask("play", good, { config, adapter, mirror, active: idle, execute: never, cassettes: () => { throw new Error("sources.json is not valid"); } });
+  assert.equal(r.status, "failed"); assert.match(r.message, /never-test list/);
+});

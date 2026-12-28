@@ -11,6 +11,8 @@ const PATHS = {
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.6v.1" /></>,
   alert: <><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.4v.1" /></>,
   check: <><circle cx="12" cy="12" r="9" /><path d="M8 12.5l2.6 2.6L16 9.5" /></>,
+  tick: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  dash: <path d="M6 12h12" />,
   chevron: <path d="m6 9 6 6 6-6" />,
   ticket: <path d="M3 8a2 2 0 0 0 0 4v0a2 2 0 0 0 0 4v2h18v-2a2 2 0 0 1 0-4v0a2 2 0 0 1 0-4V6H3Z" />,
   folder: <path d="M3 6h7l2 2h9v11H3Z" />,

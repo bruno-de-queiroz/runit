@@ -11,6 +11,9 @@ import { Field } from "../molecules/Field";
 
 export type PlayBase = { key: string; env: string; journeys: string[]; cassette?: string; params?: Record<string, string | string[]> };
 const AUTO = "__auto";
+// The same rules the server applies (lib/agent/tasks.mjs), so a start it would refuse says why here instead.
+const PLAIN = /^[\p{L}\p{N}][\p{L}\p{N} _.&()-]{0,59}$/u, KEY = /^\w[\w.-]*$/;
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const list = (v: string) => v.split(",").map((t) => t.trim()).filter(Boolean);
 
 // What the runner typed for a parameter (a name like "constructor" must not read the object's own methods).
@@ -29,36 +32,56 @@ export function PlayInputs({ ticketKey, settings, busy, cassette, onCassette, on
   });
   const values = useStore(form.store, (s) => s.values);
   const env = useDebounced(values.env.trim());
-  const { data: match } = useQuery(cassetteMatchQuery(env, cassette));
+  const { data: match, isError: matchFailed } = useQuery(cassetteMatchQuery(env, cassette));
   const chosen: CassetteInfo | undefined = cassette ? all?.find((c) => c.name === cassette) : match?.kind === "one" ? match.cassettes[0] : undefined;
   const inputs = chosen?.inputs ?? [];
   const settled = !cassette && match?.kind;
   const note = cassette ? (chosen ? `Chosen up front: ${chosen.name}` : "That cassette is not available") : settled === "one" ? `Matched by the environment: ${chosen?.name ?? ""}` : settled === "tie" ? `Several cassettes fit this environment (${match?.cassettes.map((c) => c.name).join(", ")}): choose one` : settled === "never" ? "This host must never be tested" : settled === "none" ? "No cassette fits this environment: the run goes on without one" : "Matched by the environment once it is filled in";
   const blocked = settled === "never" || settled === "tie" || (!!cassette && !chosen);
   const missing = inputs.some((d) => d.required && d.default === undefined && !given(values.extra, d.name));
+  const journeys = list(values.journeys), envText = values.env.trim();
+  const problem = (() => {
+    if (!values.key.trim()) return "Give the ticket key.";
+    if (!KEY.test(values.key.trim())) return "That is not a ticket key.";
+    if (!/^https?:\/\//.test(envText)) return "Give the environment as an address that starts with https://.";
+    if (matchFailed) return "The environment could not be checked. Try again in a moment.";
+    if (match?.allowed === false) return "This environment is not on the allowed list. Add it with /runit:setup first.";
+    if (settled === "never") return "This host must never be tested.";
+    if (settled === "tie") return "Several cassettes fit this environment: choose one.";
+    if (cassette && !chosen) return "That cassette is not available.";
+    if (!journeys.length) return "Give at least one journey.";
+    if (journeys.length > 6 || journeys.some((j) => j.length > 32 || !PLAIN.test(j))) return "Journeys are short plain names (letters, digits and spaces, at most 32 characters, at most 6).";
+    if (new Set(journeys.map(slug)).size !== journeys.length) return "Each journey needs its own name.";
+    const bad = inputs.find((d) => { const raw = given(values.extra, d.name); return raw && (d.list ? list(raw) : [raw]).some((x) => !PLAIN.test(x)); });
+    if (bad) return `${bad.label} must be short plain text (letters, digits, spaces and . _ & ( ) -).`;
+    const many = inputs.find((d) => d.list && list(given(values.extra, d.name)).length > 1 && list(given(values.extra, d.name)).length !== journeys.length);
+    if (many) return `${many.label}: give one value for all the journeys, or one for each.`;
+    if (missing) return "Fill in the required parameters.";
+    return "";
+  })();
   const text = (name: "key" | "env" | "journeys", label: string, hint: string, placeholder?: string) => (
     <form.Field name={name}>{(f) => <Field layout="row" name={name} label={label} hint={hint}><Input value={f.state.value} placeholder={placeholder} maxLength={300} spellCheck={false} disabled={name === "key" && !!ticketKey} onChange={(e) => f.handleChange(e.target.value)} /></Field>}</form.Field>
   );
   return (
     <form className="grid gap-1" autoComplete="off" onSubmit={(e) => { e.preventDefault(); void form.handleSubmit(); }}>
       <div className="divide-y divide-line">
-        {text("key", "Ticket", "The ticket key", "ABC-123")}
+        {text("key", "Ticket", "The ticket key", "e.g. ABC-123")}
         {text("env", "Environment", settings && !settings.allowedHosts.length ? "No test environment is allowed yet: add one with /runit:setup first" : "The test environment to open", "https://")}
         <Field layout="row" label="Cassette" hint={note}>
           <Select label="Cassette" value={cassette || AUTO} onChange={(v) => onCassette(v === AUTO ? "" : v)}
             options={[{ value: AUTO, label: "Match by the environment" }, ...(all ?? []).filter((c) => c.valid).map((c) => ({ value: c.name, label: c.version !== null ? `${c.name} v${c.version}` : c.name }))]} />
         </Field>
-        {text("journeys", "Journeys", "One or more, separated by commas. Each journey is one run", "Store manager, Viewer")}
+        {text("journeys", "Journeys", "One or more, separated by commas. Each journey is one run", "e.g. Store manager, Viewer")}
         {inputs.map((d) => (
           <form.Field key={`${chosen?.name}.${d.name}`} name={`extra.${d.name}` as `extra.${string}`}>{(f) => (
-            <Field layout="row" name={d.name} label={d.list && d.plural ? d.plural : d.label} hint={[d.hint, d.list ? "One or more, separated by commas" : "", d.required ? "Required" : d.default ? `Optional. Default ${d.default}` : "Optional"].filter(Boolean).join(". ")}>
-              <Input value={String(f.state.value ?? "")} maxLength={300} spellCheck={false} onChange={(e) => f.handleChange(e.target.value as never)} />
+            <Field layout="row" name={d.name} label={d.list && d.plural ? d.plural : d.label} hint={[d.hint, d.list ? "One or more, separated by commas" : "", d.required && d.default === undefined ? "Required" : d.default ? `Optional. Default ${d.default}` : "Optional"].filter(Boolean).join(". ")}>
+              <Input value={String(f.state.value ?? "")} placeholder={d.default} maxLength={300} spellCheck={false} onChange={(e) => f.handleChange(e.target.value as never)} />
             </Field>
           )}</form.Field>
         ))}
       </div>
       <Text tone="small" className="pt-2">This is a dry run: nothing is uploaded, posted or reassigned, and the ticket is only read. A Chrome window opens on this machine. The agent runs with {settings?.model ?? "the configured model"} and stops at ${settings?.playBudget ?? "…"}; change both in Settings.</Text>
-      <div className="pt-3"><Button variant="primary" type="submit" disabled={busy || blocked || missing || !values.key.trim() || !/^https?:\/\//.test(values.env.trim()) || !list(values.journeys).length}>{busy ? "Starting…" : "Start the dry run"}</Button></div>
+      <div className="pt-3"><Button variant="primary" type="submit" disabled={busy || blocked || !!problem}>{busy ? "Starting…" : "Start the dry run"}</Button>{problem && values.key.trim() && envText && <Text tone="small" className="pt-2" role="status">{problem}</Text>}</div>
     </form>
   );
 }

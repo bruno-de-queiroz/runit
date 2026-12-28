@@ -23,10 +23,13 @@ test("set records the run, keeps startedAt for the same ticket, and refreshes up
   assert.equal(a.updatedAt, "2026-12-10T10:01:00.000Z");
 });
 
-test("a different ticket starts a fresh marker", () => {
+test("another ticket's live marker is not taken over silently; with replace it starts a fresh one", () => {
   const f = file();
   setActive({ key: "SC-1", journey: "admins", phase: "testing" }, f, T0);
-  setActive({ key: "SC-2" }, f, T0 + 1000);
+  const refused = setActive({ key: "SC-2" }, f, T0 + 1000);
+  assert.equal(refused.ok, false); assert.match(refused.problem, /SC-1.*in progress/);
+  assert.equal(readActive(f, T0 + 1000).key, "SC-1");
+  setActive({ key: "SC-2", replace: true }, f, T0 + 1000);
   const a = readActive(f, T0 + 1000);
   assert.equal(a.key, "SC-2");
   assert.equal(a.journey, undefined);

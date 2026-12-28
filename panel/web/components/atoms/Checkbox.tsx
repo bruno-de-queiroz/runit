@@ -6,7 +6,7 @@ export function Checkbox({ checked, onChange, label, disabled }: { checked: bool
   return (
     <SdkCheckbox aria-label={label} checked={checked} disabled={disabled} onCheckedChange={(v) => onChange(v === true)}
       className="inline-grid size-4 cursor-pointer place-items-center rounded border border-line bg-bg text-surface data-checked:border-ink data-checked:bg-ink data-indeterminate:border-ink data-indeterminate:bg-ink disabled:opacity-45">
-      <CheckboxIndicator><Icon name="check" className="size-3" /></CheckboxIndicator>
+      <CheckboxIndicator><Icon name={checked === "indeterminate" ? "dash" : "tick"} className="size-3" /></CheckboxIndicator>
     </SdkCheckbox>
   );
 }
