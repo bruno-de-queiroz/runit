@@ -32,7 +32,7 @@ and, so the next run is faster, these optional fields:
 - `assertion`: `{ locator, expected, observed, passed }`. The locator is the role, label or selector you checked. `observed` is what the page actually showed, copied from the snapshot, not paraphrased.
 
 ## Recording
-The clip is the main evidence. It shows only steps that are already known to work, and it pauses on every check so a viewer can read it. There is exactly one way to record: the flow helper. The plugin blocks every other way (Playwright video tools, and screencast code outside the helper), so do not try them.
+The clip is the main evidence. It shows only steps that are already known to work, and it pauses on every check so a viewer can read it. There is exactly one way to record: the flow helper. In a live session the plugin blocks every other way (Playwright video tools, and screencast code outside the helper); a dashboard dry run runs without plugin hooks, so there the rule is yours to keep: never call a video tool and never write `page.screencast` code outside the helper.
 
 Do these steps in order, once per journey:
 

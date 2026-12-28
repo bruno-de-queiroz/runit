@@ -19,9 +19,9 @@ export function CriteriaPanel({ run, inRun, earlier = [], onOpen }: { run: Run; 
   const used = new Set([...run.acs.flatMap((a) => a.shots), ...run.questions.map((q) => q.screenshot)]);
   const other = Object.keys(run.shots).filter((n) => !used.has(n));
   const names = grouped ? [...new Set(shown.map((a) => journeyOf(a) ?? "?"))] : [];
-  // The blocks keep their order; the one for this team's journey is open and scrolled into view.
+  // The blocks keep their order; the one for this run's journey is open and scrolled into view.
   const mineRef = useRef<HTMLDivElement>(null);
-  // Room under the last block, so the team's journey can always reach the top of the panel. The scroll waits for that room to be drawn.
+  // Room under the last block, so this run's journey can always reach the top of the panel. The scroll waits for that room to be drawn.
   const [room, setRoom] = useState(0), at = useRef(0);
   useEffect(() => {
     const el = mineRef.current, box = el?.closest<HTMLElement>("[data-rail-scroll]");

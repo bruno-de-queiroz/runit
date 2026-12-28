@@ -159,7 +159,7 @@ test("import copies the session usage file of the runs it brings in, and leaves 
   const { importDir } = await import("../lib/import.mjs");
   const mk = (usage) => {
     const src = mkdtempSync(join(tmpdir(), "usage-src-")), root = mkdtempSync(join(tmpdir(), "usage-root-"));
-    for (const t of ["ga", "gb"]) writeFileSync(join(src, `R-1-${t}-run.json`), JSON.stringify({ runId: `R-1-${t}`, ticket: { key: "SC-1" } }));
+    for (const t of ["ga", "gb"]) writeFileSync(join(src, `R-1-${t}-run.json`), JSON.stringify({ ...example, runId: `R-1-${t}`, ticket: { key: "SC-1" } }));
     writeFileSync(join(src, "R-1-session-usage.json"), usage);
     writeFileSync(join(src, "R-9-session-usage.json"), "{}");
     return { src, root };
@@ -174,4 +174,12 @@ test("import copies the session usage file of the runs it brings in, and leaves 
   assert.deepEqual(rb.usage, []);
   assert.ok(rb.ignored.includes("R-1-session-usage.json"));
   assert.ok(existsSync(join(b.root, "SC-1", "R-1-ga-run.json")));
+});
+
+test("a run file that is not a valid run is refused, naming what is wrong", () => {
+  home();
+  const src = mkdtempSync(join(tmpdir(), "runit-src-"));
+  const old = { ...example, env: { url: "https://x.example/p", team: "T" } }; delete old.session;
+  writeFileSync(join(src, `${old.runId}-run.json`), JSON.stringify(old));
+  assert.throws(() => importDir(src), /is not a valid run \(.*(session|env\.params|journey)/);
 });

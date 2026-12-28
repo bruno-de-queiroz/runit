@@ -29,7 +29,7 @@ Point it at a ticket and a URL. It checks every criterion in a real browser, rec
 - **Criteria from the ticket, confirmed by you.** The agent reads the acceptance criteria, lists them, and waits for your yes before it touches the browser.
 - **Video as the evidence.** Every criterion is checked in Chrome on a recording. A pass needs a concrete assertion, and each clip is stamped with its markers, model and token usage.
 - **A local dashboard.** Tickets, runs, clips that jump to the failing moment, criteria, and a generated summary. Light, dark or system theme.
-- **Teams and journeys.** Run the same ticket as different roles, compare them side by side, and replace an earlier run when the setup changes.
+- **Journeys.** Run the same ticket as different roles, compare them side by side, and replace an earlier run when the setup changes.
 - **Cassettes: your company's knowledge stays your company's.** What the agent needs to know about your product (roles, test accounts, quirks, flows) lives in a cassette, a folder you keep in your own private git repo and add as a source. The agent loads the right one by host, so it knows your product before it clicks. Nothing about your company is baked into runit, and nothing is sent anywhere but your own repo.
 - **Nothing to trust with secrets.** runit holds no credentials. Storage and ticket access go through the connectors your agent already has, and everything lives in `~/.runit`.
 
@@ -99,7 +99,7 @@ All the commands, by what you do with them (a cassette is one client's knowledge
 
 Company information does not need to live outside the company. runit itself is generic and ships no client knowledge: everything specific to your product lives in cassettes that you own, version in your own private repo, share with your team through `source add`, and update by reviewing a diff before applying it. Teaching runit a new client is `/runit:record`, and the result is a folder you commit to your repo, not a setting on someone else's server.
 
-A cassette is one folder per client: `cassette.md` (what the agent must know about the product), `cassette.json` (which hosts it applies to) and `flowHelpers.js`. They come from the plugin, `~/.runit/cassettes` and sources you add:
+A cassette is one folder per client: `cassette.md` (what the agent must know about the product), `cassette.json` (which hosts it applies to, and the parameters a run needs from the runner, such as a project, a team or a locale) and `flowHelpers.js`. They come from the plugin, `~/.runit/cassettes` and sources you add:
 
 - `/runit:source add <git address | folder>` (https or ssh only; a git source is cloned shallow with hooks, links and submodules off, and pinned to its commit), `list`, `update <name>` (shows what changed, then `--apply <commit>` moves the pin to exactly that reviewed commit), `remove <name>`.
 - `/runit:cassette list | match --env <url> | validate [<name>] [--for-share] | export <name> --to <folder>`. Matching looks at the environment's host only; `export` copies into a folder (typically a clone of your shared repo) and never commits or pushes.

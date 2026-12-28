@@ -21,7 +21,7 @@ const OWN_SERVER = /^mcp__plugin_runit_/;
 const dataDirs = (home) => [join(home, ".runit")];
 const under = (path, dir) => path === dir || path.startsWith(dir + sep);
 const FIX =
-  "Record only with the flow helper: compose it with scripts/compose-flow.mjs into ~/.runit/runs/<run-id>-<team-slug>/flow.js, " +
+  "Record only with the flow helper: compose it with scripts/compose-flow.mjs into ~/.runit/runs/<run-id>-<journey-slug>/flow.js, " +
   "rehearse it with SETTINGS.clip = null, then set SETTINGS.clip and run it again with browser_run_code_unsafe { filename }. " +
   "See references/execute.md, Recording.";
 

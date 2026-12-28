@@ -18,7 +18,7 @@ export const Run = z.object({
   mode: z.string().optional(), runner: z.string().optional(), startedAt: z.string().optional(), finishedAt: z.string().nullable().optional(),
   counts: z.record(z.string(), z.number()).transform((c) => c as Partial<Record<Status, number>>),
   effort: Usage.nullable().optional().catch(null),
-  markers: z.array(Marker), clips: z.array(z.object({ id: z.string(), url: z.string().optional(), name: z.string(), size: z.number().optional(), team: z.string().optional() })),
+  markers: z.array(Marker), clips: z.array(z.object({ id: z.string(), url: z.string().optional(), name: z.string(), size: z.number().optional() })),
   remoteClips: z.array(z.object({ id: z.string().optional(), url: z.string().optional(), name: z.string().optional() }).loose()).optional(), shots: z.record(z.string(), z.string()),
   acs: z.array(z.object({ id: z.string(), text: z.string(), status: Status, reason: z.string(), sourceQuote: z.string(), steps: z.number(), shots: z.array(z.string()), carried: z.boolean().optional(), na: z.boolean().optional(), absent: z.boolean().optional(), fromAt: z.string().optional() })),
   questions: z.array(z.object({ severity: z.string().optional(), text: z.string(), ac: z.string().nullable(), screenshot: z.string().nullable() })),
@@ -43,7 +43,7 @@ export const TABS: [Tab, string][] = [["all", "All"], ["fail", "Failing"], ["unv
 export const classify = (t: Ticket): Exclude<Tab, "all"> | "none" => { if (!t.runs.length) return "none"; const c = sum(current(t)); return c.FAIL ? "fail" : c.BLOCKED || c.UNVERIFIABLE || !c.PASS ? "unverified" : "pass"; };
 
 // ---- where things are ----
-// What the cassette asked for (team, project, locale...) as { label, value }: the run knows no names of its own for them.
+// What the cassette asked for (a team, a project, a locale...) as { label, value }: the run knows no names of its own for them.
 export const paramOf = (r: Run, label: string) => r.env.params.find((p) => p.label === label)?.value ?? "";
 export const paramsLine = (r: Run) => r.env.params.map((p) => p.value).join(" · ");
 export const journeyName = (r: Run) => r.env.journeyName || r.slug;
@@ -51,7 +51,7 @@ export const held = (r: Run) => !!(r.publish?.remote?.url || r.publish?.remote?.
 export const remoteOf = (t: Ticket) => { const m = t.runs.map((r) => r.publish?.remote).find((x) => x?.url); return m ? { url: m.url, provider: m.provider } : null; };
 export const localFiles = (r: Run) => [...r.clips.map((c) => c.name), ...Object.entries(r.shots).filter(([, id]) => !id.startsWith("r:")).map(([n]) => n)];
 export const onlyRemote = (r: Run) => !!r.remoteClips?.length || Object.values(r.shots).some((id) => id.startsWith("r:"));
-// A run is what the teams of one session did together; the list and the detail page show runs, not team files.
+// A run is what the journeys of one session did together; the list and the detail page show runs, not journey files.
 export const runsOf = (t: Ticket) => [...Map.groupBy(t.runs, (x) => x.group).values()];
 export const lastRun = (t: Ticket) => t.runs.map((r) => r.startedAt).filter(Boolean).sort().at(-1) ?? "";
 

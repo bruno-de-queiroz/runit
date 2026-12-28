@@ -46,8 +46,8 @@ const add = (to, u) => {
   to.cacheWrite += u.cache_creation_input_tokens ?? 0;
   to.cacheRead += u.cache_read_input_tokens ?? 0;
 };
-// The flow file of a team (~/.runit/runs/<run-id>-<team>/flow.js) is rehearsed and recorded with browser_run_code_unsafe:
-// the first call on it ends the pre-flight, the last one ends that team's clip. Returns the folder name, or null.
+// The flow file of a journey (~/.runit/runs/<run-id>-<journey>/flow.js) is rehearsed and recorded with browser_run_code_unsafe:
+// the first call on it ends the pre-flight, the last one ends that journey's clip. Returns the folder name, or null.
 const flowOf = (row) => {
   for (const b of Array.isArray(row.message?.content) ? row.message.content : []) {
     const f = b?.type === "tool_use" && /browser_run_code_unsafe$/.test(b.name ?? "") ? b.input?.filename : null;
@@ -169,7 +169,7 @@ if (isMain(import.meta.url)) {
   const out = opt("--out")?.replace(/^~(?=\/)/, homedir());
   if (out) writeFileSync(out, JSON.stringify(report, null, 2) + "\n");
   // Each run.json gets the usage of its own clip (rehearsal and recording): the folder of its flow is named by its runId.
-  // A flow folder is <run-id>-<team-slug>: it goes to the run with the longest id it starts with (ids can be prefixes of each other).
+  // A flow folder is <run-id>-<journey-slug>: it goes to the run with the longest id it starts with (ids can be prefixes of each other).
   const into = args.flatMap((a, i) => (a === "--into" ? [args[i + 1]] : [])).map((f) => ({ f, run: JSON.parse(readFileSync(f, "utf8")) }));
   for (const { f, run } of into) {
     const own = Object.entries(sum.clips).find(([k]) => (k === run.runId || k.startsWith(`${run.runId}-`)) && !into.some((o) => o.run.runId.length > run.runId.length && (k === o.run.runId || k.startsWith(`${o.run.runId}-`))));

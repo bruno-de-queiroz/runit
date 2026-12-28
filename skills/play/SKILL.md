@@ -1,7 +1,7 @@
 ---
 name: play
 description: Run an agent-driven browser acceptance test for a ticket. Use when the user asks to test a ticket, verify acceptance criteria in a browser, or gives a ticket key with an environment URL. Extracts the acceptance criteria (ACs), verifies each in the browser with a video recording as the main evidence (screenshots only for unexpected errors), raises questions about uncovered behavior, opens the runit dashboard with the result, then publishes the evidence and a report to the runner's chosen storage. It writes a summary and posts it to the ticket only when the runner asks. Client knowledge comes from a cassette matched to the environment; without one it runs generically. Outside a dry run it offers to assign the ticket to the runner while testing (optional) and hands it back when the recordings are done.
-argument-hint: <TICKET-KEY> [--env <url>] [--journeys <A,B,C>] [--cassette <name>] [--<parameter> <value>]... [--dry-run]
+argument-hint: <TICKET-KEY> [--env <url>] [--journeys <name,name>] [--cassette <name>] [--<parameter> <value>]... [--dry-run]
 ---
 
 # Test a ticket

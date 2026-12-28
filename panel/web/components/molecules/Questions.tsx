@@ -15,7 +15,7 @@ export function Questions({ questions, onAnswer, children }: { questions: NonNul
         <Field key={q.id} label={q.text}>
           {q.options?.length
             ? <Select label={q.text} options={q.options.map((o) => ({ value: o, label: o }))} value={given[q.id] ?? ""} onChange={(v) => setGiven({ ...given, [q.id]: v })} placeholder="Choose…" />
-            : <Input value={given[q.id] ?? ""} onChange={(e) => setGiven({ ...given, [q.id]: e.target.value })} maxLength={500} />}
+            : <Input value={given[q.id] ?? ""} onChange={(e) => setGiven({ ...given, [q.id]: e.target.value })} maxLength={300} />}
         </Field>
       ))}
       <div className="flex flex-wrap items-center gap-2"><Button variant="primary" disabled={!ready} onClick={() => onAnswer(questions.map((q) => ({ id: q.id, answer: (given[q.id] ?? "").trim() })))}>Answer and continue</Button>{children}</div>

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Writes the summary for a run, in the layout of references/summary-template.md, from the validated run.json
-// files of one run (one per team). It only writes a local file, <base-run-id>-summary.md, next to them: it never posts anything.
+// files of one run (one per journey). It only writes a local file, <base-run-id>-summary.md, next to them: it never posts anything.
 // runit shows and edits that file; the comment is posted only when the runner asks the agent to.
 // Usage: summary.mjs <run.json>... [--footer "<effort line>"] [--out <file>]
-//   <base-run-id> is the run id without the team suffix: the longest common prefix of the run ids (the run id itself for one team).
+//   <base-run-id> is the run id without the journey suffix: the longest common prefix of the run ids (the run id itself for one journey).
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { isMain } from "../../../lib/is-main.mjs";
@@ -26,7 +26,7 @@ export const sessionOf = (runs) => { const s = new Set(runs.map((x) => x.run.ses
 
 const mins = (ms) => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`; };
 
-// runs: [{ run, dir, remoteUrl? }] in the order the teams were tested.
+// runs: [{ run, dir, remoteUrl? }] in the order the journeys were tested.
 export function buildDraft(runs, { footer } = {}) {
   const first = runs[0].run, key = first.ticket.key;
   const envs = runs.map((x) => ({ ...x.run.env, params: paramsOf(x.run.env) }));
@@ -80,7 +80,7 @@ export function buildDraft(runs, { footer } = {}) {
   return { key, base: sessionOf(runs), text: out.join("\n") + "\n" };
 }
 
-// run.json files of one run (one per team) -> the summary file next to them. Never posts anything; a file already there is replaced
+// run.json files of one run (one per journey) -> the summary file next to them. Never posts anything; a file already there is replaced
 // only when `overwrite` is set (the dashboard never sets it: an edited summary must not be lost).
 export function writeSummary(files, { footer, out, overwrite = true } = {}) {
   const runs = files.map((f) => {

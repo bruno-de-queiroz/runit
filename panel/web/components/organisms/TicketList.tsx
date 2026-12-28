@@ -48,7 +48,7 @@ export function TicketList({ search, bulk }: { search: ListSearch; bulk: (picked
       {shown.length
         ? <TicketTable tickets={shown} sort={{ sort: search.sort ?? "last", dir: search.dir ?? DEFAULT_DIR[search.sort ?? "last"] }} onSort={sortBy} picked={picked}
             onPick={(keys, on) => setPicked((p) => { const n = new Set(p); for (const k of keys) on ? n.add(k) : n.delete(k); return n; })} />
-        : <EmptyState title="No tickets match" action={narrowed ? <Button onClick={() => set({ tab: undefined, journey: undefined, cassette: undefined, p: undefined, env: undefined, q: undefined })}>Clear filters</Button> : undefined}>{narrowed ? "Try another tab or clear the filters." : "There are no runs in ~/.runit/tickets yet. They appear here as soon as the agent records one."}</EmptyState>}
+        : <EmptyState title={narrowed ? "No tickets match" : "No runs yet"} action={narrowed ? <Button onClick={() => set({ tab: undefined, journey: undefined, cassette: undefined, p: undefined, env: undefined, q: undefined })}>Clear filters</Button> : undefined}>{search.q ? `Nothing matches "${search.q}". Try a ticket key, a journey or a parameter value, or clear the filters.` : narrowed ? "Try another tab or clear the filters." : <>No runs yet. Start one from <Link to="/play" className="font-medium">Play</Link>, or bring one in with Import. A run appears here as soon as the agent records it.</>}</EmptyState>}
     </div>
   );
 }

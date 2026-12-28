@@ -18,7 +18,7 @@ import { CriteriaPanel } from "./CriteriaPanel";
 import { RunActions } from "./RunActions";
 import { SideRail } from "./SideRail";
 
-// One ticket: pick a run (what the teams did together), pick a journey, then the clip with its checks and the criteria beside it.
+// One ticket: pick a run (what the journeys did together), pick a journey, then the clip with its checks and the criteria beside it.
 export function RunDetail({ ticket, runId, local }: { ticket: Ticket; runId?: string; local?: boolean }) {
   const navigate = useNavigate();
   const [clearing, setClearing] = useState(false);

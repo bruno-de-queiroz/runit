@@ -67,7 +67,7 @@ Mark every status with its emoji in the journey table of the summary (emoji only
 - ❓ UNVERIFIABLE: the reason is written as the open question that would settle it, ending in a question mark (for example "❓ Does the filter still work after a permission change?")
 - ⚪ NOT_RUN (say why)
 
-Say per journey and per AC what was covered. Do not write "all journeys" or "verified" for something that was only partly forced. State the locale used.
+Say per journey and per AC what was covered. Do not write "all journeys" or "verified" for something that was only partly forced. State the parameters used (project, locale or whatever the cassette asked for).
 
 Before showing it, read the draft once more as a reviewer: does it overclaim, name a colleague, or contain sensitive data. Tighten the wording where it does; if a second opinion (a colleague, another check) disagrees with your reading, go back to the source rather than just switching. Confirm the environment URL with the runner too, since a PR preview may be gone later.
 

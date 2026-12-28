@@ -46,7 +46,7 @@ export function owed(key, sinceIso, mirror = mirrorDir(), kind = storageKind()) 
   if (missing.length) out.push(`These runs have no complete remote marker: ${missing.map((m) => m.runId).join(", ")}. After the upload, run: node scripts/record-publish.mjs ${missing.map((m) => `"${m.file}"`).join(" ")} --provider <name of the storage service> --url <link of the remote <KEY> folder> --id <its id> and, for every uploaded clip and screenshot, --file <file name>=<file id> and --file-url <file name>=<file link>. If the upload really failed or was skipped, say so to the runner and end with: node scripts/active-run.mjs clear --unpublished`);
   const ranHere = (() => { try { return readdirSync(join(mirror, key)).some((f) => f.endsWith("-run.json") && statSync(join(mirror, key, f)).mtimeMs >= (Date.parse(sinceIso) || 0)); } catch { return false; } })();
   if (ranHere && !draftWritten(key, sinceIso, mirror)) {
-    out.push(`The summary is not written. Run: node scripts/summary.mjs <every team's run.json of this run> --footer "<line from effort.mjs>" (it only writes ~/.runit/tickets/${key}/<base-run-id>-summary.md; nothing is posted). If you must end without it, say so to the runner and end with: node scripts/active-run.mjs clear --unpublished`);
+    out.push(`The summary is not written. Run: node scripts/summary.mjs <every journey's run.json of this run> --footer "<line from effort.mjs>" (it only writes ~/.runit/tickets/${key}/<base-run-id>-summary.md; nothing is posted). If you must end without it, say so to the runner and end with: node scripts/active-run.mjs clear --unpublished`);
   }
   return out;
 }

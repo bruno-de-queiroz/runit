@@ -3,7 +3,7 @@
 Copy this folder to `cassettes/<client>/`, rename `cassette` in cassette.json to the folder name, and fill in each section. Keep the section names: the `play` skill reads them. Write no passwords, emails, ids or ticket keys here.
 
 ## Identity
-Who the users are and what the roles or teams are called in this product.
+Who the users are and what the roles are called in this product.
 
 ## Locale
 Language, date and number formats the product shows.

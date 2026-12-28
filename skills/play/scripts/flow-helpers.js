@@ -3,7 +3,7 @@
 // ends up in the video.
 //
 // How to use (see references/execute.md, Recording):
-//   1. Compose this file into ~/.runit/runs/<run-id>-<team-slug>/flow.js with compose-flow. Edit SETTINGS and STEPS only.
+//   1. Compose this file into ~/.runit/runs/<run-id>-<journey-slug>/flow.js with compose-flow. Edit SETTINGS and STEPS only.
 //   2. Rehearse: leave SETTINGS.clip = null and run browser_run_code_unsafe { filename: "<abs path of flow.js>" }.
 //      Fix and rerun until it returns errors: [].
 //   3. Record: set SETTINGS.clip to "<abs ~/.runit/tickets/<KEY>>/<run-id>.webm" and run the same file again.

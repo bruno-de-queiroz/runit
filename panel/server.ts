@@ -136,7 +136,7 @@ export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal 
       const path = join(localDir, m[1], `${m[2]}-summary.md`);
       if (!existsSync(path)) return json({ error: "no such summary; ask the agent to write it first" }, 404);
       const chunks: Buffer[] = []; let n = 0;
-      for await (const c of req) { n += c.length; if (n > 200_000) return json({ error: "summary too large" }, 413); chunks.push(c); }
+      for await (const c of req) { n += c.length; if (n > 40_000) return json({ error: "summary too large (at most 20,000 characters, what posting accepts)" }, 413); chunks.push(c); }
       writeFileSync(path, Buffer.concat(chunks).toString("utf8"));
       return json({ ok: true, modifiedTime: statSync(path).mtime.toISOString() });
     }

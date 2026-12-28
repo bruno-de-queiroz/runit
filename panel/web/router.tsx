@@ -17,7 +17,7 @@ import { NotFound, RouteError } from "./components/organisms/RouteFallbacks";
 // Every page uses the full width. The detail pages go edge to edge under the header (their side panel is full height); the others have a 24px margin.
 function Layout() {
   const wide = useRouterState({ select: (s) => s.matches.some((m) => m.routeId === "/$key" || m.routeId === "/$key/$run" || m.routeId === "/local") });
-  return <><WaveBackdrop /><Header /><StaleNotice /><DropZone /><main id="main" tabIndex={-1} className={cx(wide ? "[--head:61px]" : "px-6 py-6")}><Outlet /></main></>;
+  return <><a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-surface focus:px-3 focus:py-2">Skip to the content</a><WaveBackdrop /><Header /><StaleNotice /><DropZone /><main id="main" tabIndex={-1} className={cx(wide ? "[--head:61px]" : "px-6 py-6")}><Outlet /></main></>;
 }
 const root = createRootRoute({ component: Layout, notFoundComponent: NotFound, errorComponent: RouteError });
 const list = createRoute({ getParentRoute: () => root, path: "/", validateSearch: listSearch, component: ListPage });

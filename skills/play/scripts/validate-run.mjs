@@ -15,7 +15,7 @@ import { isMain } from "../../../lib/is-main.mjs";
 import { baseName } from "../../../lib/platform.mjs";
 
 const STATUSES = ["PASS", "FAIL", "BLOCKED", "UNVERIFIABLE", "NOT_RUN"];
-// The one AC id format: the journey letter, then a number. A journey is a team (or teams that share one); see references/extract-acs.md.
+// The one AC id format: the journey letter, then a number. A journey is one role the ticket is tested as; see references/extract-acs.md.
 // The runit panel joins a ticket's runs by id and groups by the letter, so every agent must write exactly this.
 const AC_ID = /^[A-Z][1-9]\d*$/; // <journey letter><number>: A1, A2, B1, ...
 const ORIGINS = ["ticket", "approved", "proposed"];
@@ -68,7 +68,7 @@ export function validateRun(run, { ticketLink = false } = {}) {
   // What the letter means, in the runner's words: one short line, always given (the panel groups and replaces runs by it).
   const jn = run?.env?.journeyName;
   if (typeof jn !== "string" || !jn.trim() || jn.length > 32 || /[\r\n\u0000-\u001f<>]/.test(jn)) fail("env.journeyName", "required: a short name for the journey in plain text (at most 32 characters, no line breaks or <>), the way the runner would say it, for example \"Store manager\"");
-  // Older runs of this ticket that this one replaces (a draft or renamed team, a first attempt): run ids, never its own.
+  // Older runs of this ticket that this one replaces (a draft or renamed journey, a first attempt): run ids, never its own.
   const rep = run?.env?.replaces;
   if (rep !== undefined && (!Array.isArray(rep) || !rep.length || rep.some((id) => !filled(id) || id === run?.runId))) fail("env.replaces", "must be a non-empty array of the run ids of older runs this run replaces (not its own id)");
 
@@ -78,7 +78,7 @@ export function validateRun(run, { ticketLink = false } = {}) {
     else if (!AC_ID.test(ac.id)) fail(`${p}.id`, `"${ac.id}" must be <journey letter><number> (A1, A2, B1, ...)`);
     else if (ids.has(ac.id)) fail(`${p}.id`, `duplicate ${ac.id}`);
     else ids.add(ac.id);
-    if (AC_ID.test(ac.id ?? "") && /^[A-Z]$/.test(journey ?? "") && ac.id[0] !== journey && ac.status !== "NOT_RUN") fail(`${p}.status`, `${ac.id} belongs to journey ${ac.id[0]}, not this team's ${journey}: leave it NOT_RUN (not applicable)`);
+    if (AC_ID.test(ac.id ?? "") && /^[A-Z]$/.test(journey ?? "") && ac.id[0] !== journey && ac.status !== "NOT_RUN") fail(`${p}.status`, `${ac.id} belongs to journey ${ac.id[0]}, not this journey's ${journey}: leave it NOT_RUN (not applicable)`);
     if (!ORIGINS.includes(ac.origin)) fail(`${p}.origin`, `must be one of ${ORIGINS.join(", ")}`);
     if (!STATUSES.includes(ac.status)) fail(`${p}.status`, `must be one of ${STATUSES.join(", ")}`);
     if (!filled(ac.text)) fail(`${p}.text`, "required");

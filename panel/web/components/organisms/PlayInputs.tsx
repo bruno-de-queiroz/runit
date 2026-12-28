@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useForm, useStore } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
 import { cassetteMatchQuery, cassettesQuery } from "../../lib/queries";
@@ -37,7 +38,7 @@ export function PlayInputs({ ticketKey, settings, busy, cassette, onCassette, on
   const inputs = chosen?.inputs ?? [];
   const settled = !cassette && match?.kind;
   const note = cassette ? (chosen ? `Chosen up front: ${chosen.name}` : "That cassette is not available") : settled === "one" ? `Matched by the environment: ${chosen?.name ?? ""}` : settled === "tie" ? `Several cassettes fit this environment (${match?.cassettes.map((c) => c.name).join(", ")}): choose one` : settled === "never" ? "This host must never be tested" : settled === "none" ? "No cassette fits this environment: the run goes on without one" : "Matched by the environment once it is filled in";
-  const blocked = settled === "never" || settled === "tie" || (!!cassette && !chosen);
+  const blocked = match?.kind === "never" || settled === "tie" || (!!cassette && !chosen);
   const missing = inputs.some((d) => d.required && d.default === undefined && !given(values.extra, d.name));
   const journeys = list(values.journeys), envText = values.env.trim();
   const problem = (() => {
@@ -46,7 +47,7 @@ export function PlayInputs({ ticketKey, settings, busy, cassette, onCassette, on
     if (!/^https?:\/\//.test(envText)) return "Give the environment as an address that starts with https://.";
     if (matchFailed) return "The environment could not be checked. Try again in a moment.";
     if (match?.allowed === false) return "This environment is not on the allowed list. Add it with /runit:setup first.";
-    if (settled === "never") return "This host must never be tested.";
+    if (match?.kind === "never") return "This host must never be tested.";
     if (settled === "tie") return "Several cassettes fit this environment: choose one.";
     if (cassette && !chosen) return "That cassette is not available.";
     if (!journeys.length) return "Give at least one journey.";
@@ -80,7 +81,7 @@ export function PlayInputs({ ticketKey, settings, busy, cassette, onCassette, on
           )}</form.Field>
         ))}
       </div>
-      <Text tone="small" className="pt-2">This is a dry run: nothing is uploaded, posted or reassigned, and the ticket is only read. A Chrome window opens on this machine. The agent runs with {settings?.model ?? "the configured model"} and stops at ${settings?.playBudget ?? "…"}; change both in Settings.</Text>
+      <Text tone="small" className="pt-2">This is a dry run: nothing is uploaded, posted or reassigned, and the ticket is only read. A Chrome window opens on this machine. The agent runs with {settings?.model ?? "the configured model"} and each turn stops at ${settings?.playBudget ?? "…"} (a run takes several turns); change both in <Link to="/settings" className="font-medium">Settings</Link>.</Text>
       <div className="pt-3"><Button variant="primary" type="submit" disabled={busy || blocked || !!problem}>{busy ? "Starting…" : "Start the dry run"}</Button>{problem && values.key.trim() && envText && <Text tone="small" className="pt-2" role="status">{problem}</Text>}</div>
     </form>
   );

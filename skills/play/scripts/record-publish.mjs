@@ -5,7 +5,7 @@
 // The logic is in lib/publish.mjs; the schema is { remote: { provider, url, id, files: { <name>: { id, url } } }, doc: { url } }.
 // Usage: record-publish.mjs <run.json>... [--provider <name>] [--url <folder link>] [--id <folder id>]
 //          [--file <name>=<file id>]... [--file-url <name>=<file link>]... [--doc <link>]
-//   Give every team's run.json of the run: they share the folder, the document and the comment.
+//   Give every journey's run.json of the run: they share the folder, the document and the comment.
 //   Each flag merges into what is already recorded and stamps the time; a flag you leave out is left as it was.
 import { existsSync } from "node:fs";
 import { basename } from "node:path";

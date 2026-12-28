@@ -20,3 +20,10 @@ export function useStoredFlag(key: string, initial: boolean) {
   const set = useCallback((f: boolean) => { setFlag(f); write(key, f === initial ? null : f ? "1" : "0"); }, [key, initial]);
   return [flag, set] as const;
 }
+
+// The widths a user gave to a table's columns, by column id; a column never dragged is absent. Kept as one JSON object per table.
+export function useStoredWidths(key: string) {
+  const [widths, setWidths] = useState<Record<string, number>>(() => { try { const v: unknown = JSON.parse(read(key) ?? "{}"); return v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, n]) => typeof n === "number")) : {}; } catch { return {}; } });
+  const set = useCallback((id: string, n: number | null) => setWidths((w) => { const { [id]: _drop, ...rest } = w; const next = n === null ? rest : { ...rest, [id]: Math.round(n) }; write(key, Object.keys(next).length ? JSON.stringify(next) : null); return next; }), [key]);
+  return [widths, set] as const;
+}

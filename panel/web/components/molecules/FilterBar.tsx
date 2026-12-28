@@ -11,8 +11,8 @@ export type FilterOptions = { journey: string[]; cassette: string[]; env: string
 export function FilterBar({ tab, onTab, counts, filters, options, onFilter, onParam, onClear, selection }: {
   tab: Tab; onTab: (t: Tab) => void; counts: Record<Tab, number>; filters: Filters; options: FilterOptions; onFilter: (k: "journey" | "env" | "cassette", v: string | undefined) => void; onParam: (label: string, v: string | undefined) => void; onClear?: () => void; selection?: ReactNode;
 }) {
-  const choose = (label: string, value: string | undefined, values: string[], on: (v: string | undefined) => void) => (!values.length && !value ? null : (
-    <div key={label} className="w-48"><Select label={label} value={value ?? ALL} onChange={(v) => on(v === ALL ? undefined : v)} options={[{ value: ALL, label: `${label}: all` }, ...values.map((v) => ({ value: v, label: v }))]} /></div>
+  const choose = (label: string, value: string | undefined, values: string[], on: (v: string | undefined) => void) => (values.length < 2 && !value ? null : (
+    <div key={label} className="w-48"><Select label={label} value={value ?? ALL} onChange={(v) => on(v === ALL ? undefined : v)} options={[{ value: ALL, label: `${label}: all` }, ...values.map((v) => ({ value: v, label: `${label}: ${v}` }))]} /></div>
   ));
   return (
     <div className="flex flex-wrap items-center gap-2">

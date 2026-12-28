@@ -2,9 +2,9 @@ import type { KeyboardEvent, PointerEvent } from "react";
 import { cx } from "../../lib/cx";
 
 // A drag handle that resizes the thing next to it. Pointer drag, arrow keys (Shift for bigger steps), Home and End for the ends, double-click to reset.
-// `grow` says which way makes the size bigger: dragging left grows the right-hand panel, dragging down grows the video.
+// `grow` says which way makes the size bigger: dragging left grows the right-hand panel, dragging right grows a column, dragging down grows the video.
 export function Grip({ axis, grow, label, value, min, max, onChange, onReset, className }: {
-  axis: "x" | "y"; grow: "left" | "down"; label: string; value: number; min: number; max: number;
+  axis: "x" | "y"; grow: "left" | "right" | "down"; label: string; value: number; min: number; max: number;
   onChange: (n: number) => void; onReset: () => void; className?: string;
 }) {
   const sign = grow === "left" ? -1 : 1;
@@ -17,7 +17,7 @@ export function Grip({ axis, grow, label, value, min, max, onChange, onReset, cl
     edge.addEventListener("pointermove", move); edge.addEventListener("pointerup", stop); edge.addEventListener("pointercancel", stop);
   };
   const key = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step = e.shiftKey ? 80 : 24, [more, less] = axis === "x" ? ["ArrowLeft", "ArrowRight"] : ["ArrowDown", "ArrowUp"];
+    const step = e.shiftKey ? 80 : 24, [more, less] = axis === "x" ? (grow === "left" ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"]) : ["ArrowDown", "ArrowUp"];
     const to = e.key === more ? value + step : e.key === less ? value - step : e.key === "Home" ? min : e.key === "End" ? max : null;
     if (to !== null) { e.preventDefault(); onChange(to); }
   };
