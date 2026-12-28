@@ -37,7 +37,7 @@ export function SummaryDialog({ open, onClose, ticketKey, inRun }: { open: boole
 
   return (
     <>
-      <Modal open={open && !action} onClose={onClose} title="Summary" description="Edit it here. Generate writes it from the results of the run, on this machine. Nothing is posted."
+      <Modal open={open && !action} onClose={onClose} title="Summary" description="Edit the summary here. Generate writes one from the run's results, on this machine. Nothing is sent until you post it."
         actions={<>
           <Text tone="muted" role="status" className="mr-auto">{state}</Text>
           {dirty && <Button disabled={save.isPending} onClick={() => save.mutate()}>Save</Button>}

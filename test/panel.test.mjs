@@ -5,14 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
 import { request as httpRequest } from "node:http";
-import { runsOfFolder, teamClips, findShot, fillAcs, orderRuns, paramsOf } from "../lib/runs.mjs";
+import { runsOfFolder, journeyClips, findShot, fillAcs, orderRuns, paramsOf } from "../lib/runs.mjs";
 import { loadLocal } from "../lib/listing.mjs";
 import { createPanel } from "../panel/server.ts";
 
 const run = readFileSync(new URL("../skills/play/references/run.example.json", import.meta.url), "utf8");
 const baseRun = () => { const b = JSON.parse(run); delete b.session; return b; }; // a run without a session joins the one before it when it starts within 30 minutes of its end
 // One journey of a run: its name (the team here) and the cassette's Project, as the agent writes them.
-const asTeam = (r, team, project = "p") => { r.env.journeyName = team; r.env.params = [{ label: "Team", value: team }, { label: "Project", value: project }]; return r; };
+const asJourney = (r, team, project = "p") => { r.env.journeyName = team; r.env.params = [{ label: "Team", value: team }, { label: "Project", value: project }]; return r; };
 
 // A ticket store on disk, the way `~/.runit/tickets` looks: { KEY: { fileName: body } }. Real files, read by the real loader.
 function store(tickets) {
@@ -41,9 +41,9 @@ test("run files named <runId>-run.json are recognised, with the slug taken from 
 test("a run has one clip: the file its run.json names, else the one named after its run id", () => {
   const named = { video: { path: "clips/a.webm" } };
   const files = [{ id: "1", name: "a.webm" }, { id: "2", name: "b-take2.webm" }, { id: "3", name: "zzz.webm" }];
-  assert.deepEqual(teamClips(named, files).map((c) => c.name), ["a.webm"]);
-  assert.deepEqual(teamClips({ video: { path: "clips/a.webm", takes: [{ path: "clips/b-take2.webm", take: "2" }] } }, files).map((c) => c.name), ["a.webm"]); // an old run's extra takes are not listed
-  assert.equal(teamClips({}, files).length, 0); // no references and no run id: nothing is guessed
+  assert.deepEqual(journeyClips(named, files).map((c) => c.name), ["a.webm"]);
+  assert.deepEqual(journeyClips({ video: { path: "clips/a.webm", takes: [{ path: "clips/b-take2.webm", take: "2" }] } }, files).map((c) => c.name), ["a.webm"]); // an old run's extra takes are not listed
+  assert.equal(journeyClips({}, files).length, 0); // no references and no run id: nothing is guessed
 });
 
 test("clips named with the run id belong to that run only", () => {
@@ -51,7 +51,7 @@ test("clips named with the run id belong to that run only", () => {
     { id: "1", name: "20261201-0900-aa11.webm" }, { id: "2", name: "20261201-0900-aa11-take2.webm" }, // a stray extra clip is not the run's
     { id: "3", name: "20261207-1432-ab12.webm" }, { id: "4", name: "example-team.webm" },
   ];
-  const names = (runId) => teamClips({ runId }, files).map((c) => c.name);
+  const names = (runId) => journeyClips({ runId }, files).map((c) => c.name);
   assert.deepEqual(names("20261201-0900-aa11"), ["20261201-0900-aa11.webm"]);
   assert.deepEqual(names("20261207-1432-ab12"), ["20261207-1432-ab12.webm"]);
   assert.deepEqual(names("20261209-0000-zz99"), []);
@@ -93,7 +93,7 @@ test("the local store lists KEY folders newest first, summarizes runs, and ignor
   assert.ok([...media.values()].every((m) => !m.name.endsWith(".txt") && !m.name.endsWith(".json")));
 });
 
-test("several runs of one team: newest first, and only the newest of that team is current", async () => {
+test("several runs of one journey: newest first, and only the newest of that journey is current", async () => {
   const newer = JSON.parse(run);
   const older = { ...newer, runId: "20261201-0900-aa11", startedAt: "2026-12-01T09:00:00Z", finishedAt: "2026-12-01T09:10:00Z" };
   const root = store({ "PJM-123": { "20261201-0900-aa11-run.json": JSON.stringify(older), "20261207-1432-ab12-run.json": JSON.stringify(newer) } });
@@ -105,7 +105,7 @@ test("several runs of one team: newest first, and only the newest of that team i
 
 test("the newest result of each journey + parameters combination is current; a run is one testing session, newest first", async () => {
   const base = baseRun();
-  const mk = (runId, team, startedAt) => JSON.stringify(asTeam({ ...base, env: { ...base.env }, runId, session: runId.split("-")[0], startedAt, finishedAt: startedAt }, team));
+  const mk = (runId, team, startedAt) => JSON.stringify(asJourney({ ...base, env: { ...base.env }, runId, session: runId.split("-")[0], startedAt, finishedAt: startedAt }, team));
   const root = store({ "PJM-1": {
     "R1-a-run.json": mk("R1-a", "team-a", "2026-12-01T09:00:00Z"), "R1-b-run.json": mk("R1-b", "team-b", "2026-12-01T09:20:00Z"),
     "R2-a-run.json": mk("R2-a", "team-a", "2026-12-05T09:00:00Z"), "R0-c-run.json": mk("R0-c", "team-c", "2026-11-01T09:00:00Z"),
@@ -116,7 +116,7 @@ test("the newest result of each journey + parameters combination is current; a r
 
 test("every run lists the ticket's whole criteria; the ones it has no verdict for are NOT_RUN and marked absent", () => {
   const ac = (id, status, text = `text ${id}`) => ({ id, text, status, reason: "r", sourceQuote: `q ${id}`, steps: 1, shots: [] });
-  const mk = (team, acs) => ({ env: asTeam({ env: {} }, team).env, acs, shots: {} });
+  const mk = (team, acs) => ({ env: asJourney({ env: {} }, team).env, acs, shots: {} });
   const runs = [mk("a", [ac("AC-5", "PASS", "new wording")]), mk("b", [ac("AC-10", "PASS"), ac("AC-2", "FAIL"), ac("AC-5", "PASS", "old wording")]), mk("c", [ac("AC-1", "PASS")])];
   fillAcs(runs);
   assert.deepEqual(runs[0].acs.map((a) => a.id), ["AC-1", "AC-2", "AC-5", "AC-10"]);
@@ -131,7 +131,7 @@ test("every run lists the ticket's whole criteria; the ones it has no verdict fo
 
 test("a later run that covers one criterion keeps the newest real verdict of earlier runs of the same team and project", () => {
   const ac = (id, status, shots = []) => ({ id, text: `t ${id}`, status, reason: `why ${id}`, sourceQuote: "", steps: 1, shots });
-  const mk = (startedAt, team, project, acs, shots = {}) => ({ startedAt, env: asTeam({ env: {} }, team, project).env, acs, shots });
+  const mk = (startedAt, team, project, acs, shots = {}) => ({ startedAt, env: asJourney({ env: {} }, team, project).env, acs, shots });
   const runs = [ // newest first, as orderRuns leaves them
     mk("T3", "admin", "north", [ac("AC-2", "PASS")]),
     mk("T2", "admin", "north", [ac("AC-3", "NOT_RUN"), ac("AC-4", "PASS"), ac("AC-6", "FAIL", ["x.png"])], { "x.png": "shot-1" }),
@@ -166,7 +166,7 @@ test("server: /api/active reports the marker, or null", async () => {
 test("an AC of another journey is listed but marked not applicable, and is never counted or carried over", () => {
   const base = baseRun();
   const mkRun = (runId, team, journey) => {
-    const r = structuredClone(base); r.runId = runId; asTeam(r, team); r.env.journey = journey;
+    const r = structuredClone(base); r.runId = runId; asJourney(r, team); r.env.journey = journey;
     r.acs = [{ ...r.acs[0], id: "A1", status: journey === "A" ? "PASS" : "NOT_RUN" }, { ...r.acs[0], id: "B1", status: journey === "B" ? "FAIL" : "NOT_RUN" }];
     return r;
   };
@@ -183,7 +183,7 @@ test("an AC of another journey is listed but marked not applicable, and is never
 test("a run that replaces another turns it into history, so its verdicts stop counting", () => {
   const base = baseRun();
   const mk = (runId, team, at, status, replaces) => {
-    const r = structuredClone(base); r.runId = runId; r.startedAt = at; asTeam(r, team); r.env.journey = "A"; if (replaces) r.env.replaces = replaces;
+    const r = structuredClone(base); r.runId = runId; r.startedAt = at; asJourney(r, team); r.env.journey = "A"; if (replaces) r.env.replaces = replaces;
     r.acs = [{ id: "A1", text: "t", status, reason: "r", steps: [] }]; return r;
   };
   const bodies = { f1: mk("R-old", "Draft team", "2026-12-16T10:00:00Z", "FAIL"), f2: mk("R-new", "Real team", "2026-12-17T10:00:00Z", "PASS", ["R-old"]), f3: mk("R-other", "Third team", "2026-12-17T11:00:00Z", "PASS") };
@@ -197,7 +197,7 @@ test("a run that replaces another turns it into history, so its verdicts stop co
 
 test("runs are ordered by instant, so a replace holds across different UTC offsets", () => {
   const base = baseRun();
-  const mk = (runId, team, at, status, replaces) => { const r = structuredClone(base); r.runId = runId; r.startedAt = at; asTeam(r, team); r.env.journey = "A"; if (replaces) r.env.replaces = replaces; r.acs = [{ id: "A1", text: "t", status, reason: "r", steps: [] }]; return r; };
+  const mk = (runId, team, at, status, replaces) => { const r = structuredClone(base); r.runId = runId; r.startedAt = at; asJourney(r, team); r.env.journey = "A"; if (replaces) r.env.replaces = replaces; r.acs = [{ id: "A1", text: "t", status, reason: "r", steps: [] }]; return r; };
   const bodies = { f1: mk("R-old", "Draft", "2026-12-16T08:00:00+05:00", "FAIL"), f2: mk("R-new", "Real", "2026-12-16T05:00:00Z", "PASS", ["R-old"]) }; // the old run is really 03:00Z
   const files = Object.keys(bodies).map((id) => ({ id, name: `${bodies[id].runId}-run.json`, mimeType: "application/json" }));
   return runsOfFolder("K-1", { id: "f" }, files, async (f) => bodies[f.id]).then((runs) => assert.deepEqual(runs.filter((r) => r.current).map((r) => r.runId), ["R-new"]));
@@ -206,7 +206,7 @@ test("runs are ordered by instant, so a replace holds across different UTC offse
 test("a criterion that one project did not run but another did is covered, not left behind; one nobody ran stays not run", () => {
   const base = baseRun();
   const mk = (runId, project, at, a1, a2, a3) => {
-    const r = structuredClone(base); r.runId = runId; r.session = "S"; r.startedAt = at; asTeam(r, "T", project); r.env.journey = "A";
+    const r = structuredClone(base); r.runId = runId; r.session = "S"; r.startedAt = at; asJourney(r, "T", project); r.env.journey = "A";
     r.acs = [["A1", a1], ["A2", a2], ["A3", a3]].map(([id, status]) => ({ id, text: id, status, reason: "r", steps: [] })); return r;
   };
   const bodies = { f1: mk("R-on", "on", "2026-12-17T10:00:00Z", "PASS", "NOT_RUN", "NOT_RUN"), f2: mk("R-off", "off", "2026-12-17T10:05:00Z", "NOT_RUN", "FAIL", "NOT_RUN") };
