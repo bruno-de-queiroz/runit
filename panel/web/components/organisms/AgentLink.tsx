@@ -11,7 +11,7 @@ import { Spinner } from "../atoms/Spinner";
 import { Modal } from "../molecules/Modal";
 import { Notice } from "../molecules/Notice";
 import { problem } from "../../lib/agentOutcome";
-import { askNotifyPermission, notifyAway } from "../../lib/notify";
+import { askOnFirstGesture, notifyAway } from "../../lib/notify";
 
 const DOING: Record<string, string> = { import: "Importing", restore: "Restoring", summary: "Posting the summary", "write-summary": "Writing the summary", play: "Playing" };
 
@@ -42,7 +42,7 @@ export function AgentLink() {
   useEffect(() => { if (!running) setOpen(false); }, [running]);
   useEffect(() => { if (t && worked && answer) { toast(answer.message); markAgentSeen(qc, t.id); void qc.invalidateQueries({ queryKey: ["runs"] }); } }, [t?.id, worked]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ask for permission once a task is under way; tell the runner (when this tab is not in front) each time it needs them or ends.
-  useEffect(() => { if (running) askNotifyPermission(); }, [running]);
+  useEffect(() => askOnFirstGesture(), []);
   const ran = useRef(new Set<string>()); // only a task this page saw running is told about: one finished before the page opened was reported already
   useEffect(() => {
     if (!t) return;
