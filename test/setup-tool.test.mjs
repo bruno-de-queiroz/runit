@@ -25,15 +25,15 @@ test("the settings accept a tool on a remote and refuse a malformed one", () => 
   assert.throws(() => normalize({ ticketing: { kind: "remote", url: "https://t.example", tool: "gws" } }), /tool must be/);
 });
 
-test("setup records the tool next to its remote, and refuses one without a remote", () => {
+test("setup records the ticket tool next to its ticket system, and refuses one without a ticket system", () => {
   const home = mkdtempSync(join(tmpdir(), "runit-home-"));
-  const early = cli(home, "--storage-tool", "cli:gws");
+  const early = cli(home, "--ticketing-tool", "mcp:tickets");
   assert.equal(early.status, 2);
-  assert.match(early.stderr, /needs a remote storage/);
-  assert.equal(cli(home, "--storage", "https://s.example/f", "--storage-tool", "cli:gws", "--ticketing", "https://t.example", "--ticketing-tool", "mcp:tickets").stdout.includes("storage tool: cli:gws"), true);
-  assert.deepEqual([cfg(home).storage.tool, cfg(home).ticketing.tool], [{ kind: "cli", name: "gws" }, { kind: "mcp", name: "tickets" }]);
-  assert.equal(cli(home, "--storage", "https://other.example/f").status !== 2, true);
-  assert.equal(cfg(home).storage.tool, undefined, "a new storage link asks for its tool again");
-  assert.equal(cli(home, "--storage", "local").status !== 2, true);
-  assert.equal(cli(home, "--storage-tool", "cli:gws").status, 2);
+  assert.match(early.stderr, /needs a ticket system/);
+  assert.equal(cli(home, "--ticketing", "https://t.example", "--ticketing-tool", "mcp:tickets").stdout.includes("ticketing tool: mcp:tickets"), true);
+  assert.deepEqual(cfg(home).ticketing.tool, { kind: "mcp", name: "tickets" });
+  assert.equal(cli(home, "--ticketing", "https://other.example").status !== 2, true);
+  assert.equal(cfg(home).ticketing.tool, undefined, "a new ticket system asks for its tool again");
+  assert.equal(cli(home, "--ticketing", "none").status !== 2, true);
+  assert.equal(cli(home, "--ticketing-tool", "mcp:x").status, 2);
 });

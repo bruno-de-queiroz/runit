@@ -86,7 +86,7 @@ process.env.RUNIT_NO_UPDATE_CHECK = "1"; // doctor would otherwise ask git for t
 
 const MAIN = new URL("../lib/cli/main.mjs", import.meta.url).pathname;
 // A machine where everything is fine; `over` changes one thing.
-const probe = (over = {}) => ({ platform: "linux", nodeVersion: "22.1.0", chrome: () => true, ffmpeg: () => true,
+const probe = (over = {}) => ({ platform: "linux", nodeVersion: "22.18.0", chrome: () => true, ffmpeg: () => true,
   which: () => "/usr/bin/x", cassettes: () => ({ cassettes: [], sources: [] }), claudeVersion: async () => "2.1.345", ...over });
 function settings(config) {
   const dir = mkdtempSync(join(tmpdir(), "runit-doc-")), state = join(dir, "state.json"), file = join(dir, "config.json");
@@ -193,4 +193,8 @@ test("Playwright's cache follows XDG_CACHE_HOME on Linux", async () => {
   const { playwrightCache } = await import("../lib/platform.mjs");
   assert.equal(playwrightCache({ platform: "linux", home: "/h", env: { XDG_CACHE_HOME: "/x" } }), "/x/ms-playwright");
   assert.equal(playwrightCache({ platform: "linux", home: "/h", env: {} }), "/h/.cache/ms-playwright");
+});
+
+test("Node must be 22.18 or newer, the version the dashboard's TypeScript needs", async () => {
+  for (const [v, status] of [["22.17.9", "fail"], ["22.18.0", "ok"], ["24.0.0", "ok"]]) assert.equal(by(await runChecks({ configPath: settings({}), probe: probe({ nodeVersion: v }) }), "Node.js").status, status, v);
 });

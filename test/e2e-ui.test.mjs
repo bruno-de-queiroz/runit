@@ -141,7 +141,7 @@ test("ui: the settings page shows the values, saves only what changed, and says 
   const dataHome = mkdtempSync(join(tmpdir(), "runit-ui-home-")), before = process.env.RUNIT_HOME;
   process.env.RUNIT_HOME = dataHome;
   const { saveSettings } = await import("../lib/settings.mjs");
-  await saveSettings({ storage: "https://s.example/f", storageTool: "cli:gws", ticketing: "none" });
+  await saveSettings({ storage: "https://s.example/f", ticketing: "none" });
   const own = createPanel({ localDir: join(dataHome, "tickets") });
   own.listen(0, "127.0.0.1"); await once(own, "listening");
   const page = await browser.newPage({ viewport: { width: 1000, height: 900 } });
@@ -160,7 +160,7 @@ test("ui: the settings page shows the values, saves only what changed, and says 
     assert.equal(await page.getByLabel("Import and restore").getAttribute("aria-invalid"), "true");
     assert.equal(await page.getByLabel("Model").getAttribute("aria-invalid"), null, "only the wrong field is marked");
     assert.equal(onDisk().agent.model, "haiku", "a refused save writes nothing");
-    await page.getByLabel("Import and restore").fill("2"); await page.getByLabel("Publish with").fill(""); await save.click();
+    await page.getByLabel("Import and restore").fill("2"); await save.click();
     await page.getByText("Saved.").waitFor();
     assert.deepEqual([onDisk().agent, onDisk().storage.tool], [{ model: "sonnet", fetchBudgetUsd: 2, postBudgetUsd: 0.1, playBudgetUsd: 5 }, undefined]);
     assert.deepEqual(errs, []);

@@ -18,26 +18,26 @@ test("settings: the agent defaults are there, a partial agent block keeps the re
 });
 
 test("settings: a patch changes only what it names, with the same text forms as the setup flags", () => {
-  const c = applySettings(defaults(), { storage: "https://s.example/f", storageTool: "cli:gws", model: "sonnet", fetchBudget: "2.5", postBudget: 0.2, titlePrefix: "[X] " });
-  assert.deepEqual([c.storage, c.agent, c.titlePrefix], [{ kind: "remote", url: "https://s.example/f", tool: { kind: "cli", name: "gws" } }, { model: "sonnet", fetchBudgetUsd: 2.5, postBudgetUsd: 0.2, playBudgetUsd: 5 }, "[X] "]);
-  assert.equal(applySettings(c, { storageTool: "" }).storage.tool, undefined, "an empty tool clears it");
-  assert.equal(applySettings(c, { storage: "local" }).storage.tool, undefined, "local storage has no tool");
+  const c = applySettings(defaults(), { storage: "https://s.example/f", ticketing: "https://t.example", ticketingTool: "mcp:tix", model: "sonnet", fetchBudget: "2.5", postBudget: 0.2, titlePrefix: "[X] " });
+  assert.deepEqual([c.storage, c.ticketing.tool, c.agent, c.titlePrefix], [{ kind: "remote", url: "https://s.example/f" }, { kind: "mcp", name: "tix" }, { model: "sonnet", fetchBudgetUsd: 2.5, postBudgetUsd: 0.2, playBudgetUsd: 5 }, "[X] "]);
+  assert.equal(applySettings(c, { ticketingTool: "" }).ticketing.tool, undefined, "an empty tool clears it");
+  assert.equal(applySettings(c, { ticketing: "none" }).ticketing.tool, undefined, "no ticket system has no tool");
   assert.equal(applySettings(c, { model: "" }).agent.model, "haiku", "an empty model goes back to the default");
   assert.equal(applySettings(c, {}).agent.model, "sonnet");
 });
 
 test("settings: wrong input is refused with a reason and changes nothing", () => {
   const base = defaults();
-  for (const [patch, re] of [[{ storage: "http://x" }, /not "local"/], [{ storageTool: "cli:x" }, /remote storage/], [{ ticketing: "x" }, /not "none"/], [{ model: "-rf" }, /model/], [{ model: "a b" }, /model/], [{ fetchBudget: "abc" }, /dollars/], [{ fetchBudget: "0" }, /dollars/], [{ postBudget: "99" }, /dollars/], [{ titlePrefix: "a\nb" }, /short text/], [{ nope: 1 }, /unknown setting/]]) {
+  for (const [patch, re] of [[{ storage: "http://x" }, /not "local"/], [{ ticketingTool: "cli:x" }, /ticket system/], [{ ticketing: "x" }, /not "none"/], [{ model: "-rf" }, /model/], [{ model: "a b" }, /model/], [{ fetchBudget: "abc" }, /dollars/], [{ fetchBudget: "0" }, /dollars/], [{ postBudget: "99" }, /dollars/], [{ titlePrefix: "a\nb" }, /short text/], [{ nope: 1 }, /unknown setting/]]) {
     assert.throws(() => applySettings(base, patch), re, JSON.stringify(patch));
   }
 });
 
 test("settings: an error names the field it belongs to, and an empty storage or ticket system means not chosen", () => {
-  for (const [patch, field] of [[{ storage: "http://x" }, "storage"], [{ ticketing: "x" }, "ticketing"], [{ storageTool: "cli:x" }, "storageTool"], [{ model: "-x" }, "model"], [{ fetchBudget: "abc" }, "fetchBudget"], [{ postBudget: "99" }, "postBudget"], [{ locale: "x y" }, "locale"], [{ titlePrefix: "a\nb" }, "titlePrefix"], [{ nope: 1 }, "nope"]]) {
+  for (const [patch, field] of [[{ storage: "http://x" }, "storage"], [{ ticketing: "x" }, "ticketing"], [{ ticketingTool: "cli:x" }, "ticketingTool"], [{ model: "-x" }, "model"], [{ fetchBudget: "abc" }, "fetchBudget"], [{ postBudget: "99" }, "postBudget"], [{ locale: "x y" }, "locale"], [{ titlePrefix: "a\nb" }, "titlePrefix"], [{ nope: 1 }, "nope"]]) {
     assert.throws(() => applySettings(defaults(), patch), (e) => e.field === field && !/nothing was saved/.test(e.message), JSON.stringify(patch));
   }
-  const withBoth = applySettings(defaults(), { storage: "https://s.example/f", storageTool: "cli:gws", ticketing: "none" });
+  const withBoth = applySettings(defaults(), { storage: "https://s.example/f", ticketing: "none" });
   const cleared = applySettings(withBoth, { storage: "", ticketing: " " });
   assert.deepEqual([cleared.storage, cleared.ticketing], [undefined, undefined]);
   assert.equal(settingsView(cleared).storage, "");

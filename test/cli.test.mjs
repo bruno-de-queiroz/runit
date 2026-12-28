@@ -322,10 +322,10 @@ test("settings shows everything, changes what is named, and refuses a bad value 
   const { h } = home();
   const show = await cli(h, "settings");
   assert.equal(show.code, 0, show.stderr); assert.match(show.stdout, /model\s+haiku/); assert.match(show.stdout, /import budget\s+\$1/);
-  const set = await cli(h, "settings", "--model", "sonnet", "--fetch-budget", "2", "--storage", "https://s.example/f", "--storage-tool", "cli:gws");
-  assert.equal(set.code, 0, set.stderr); assert.match(set.stdout, /model\s+sonnet/); assert.match(set.stdout, /storage tool\s+cli:gws/);
+  const set = await cli(h, "settings", "--model", "sonnet", "--fetch-budget", "2", "--storage", "https://s.example/f", "--ticketing", "https://t.example", "--ticketing-tool", "mcp:tix");
+  assert.equal(set.code, 0, set.stderr); assert.match(set.stdout, /model\s+sonnet/); assert.match(set.stdout, /ticketing tool\s+mcp:tix/);
   const file = JSON.parse(readFileSync(join(h, "config.json"), "utf8"));
-  assert.deepEqual([file.agent.model, file.agent.fetchBudgetUsd, file.storage.tool.name], ["sonnet", 2, "gws"]);
+  assert.deepEqual([file.agent.model, file.agent.fetchBudgetUsd, file.ticketing.tool.name], ["sonnet", 2, "tix"]);
   const bad = await cli(h, "settings", "--fetch-budget", "abc", "--model", "opus");
   assert.equal(bad.code, 2); assert.match(bad.stderr, /dollars/);
   assert.equal(JSON.parse(readFileSync(join(h, "config.json"), "utf8")).agent.model, "sonnet", "nothing of a refused call is saved");

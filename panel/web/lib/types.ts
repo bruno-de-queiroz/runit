@@ -24,7 +24,7 @@ export const AgentTask = z.object({
 export type AgentTask = z.infer<typeof AgentTask>;
 
 export const Settings = z.object({
-  storage: z.string(), storageTool: z.string(), ticketing: z.string(), ticketingTool: z.string(), titlePrefix: z.string(),
+  storage: z.string(), ticketing: z.string(), ticketingTool: z.string(), titlePrefix: z.string(),
   model: z.string(), fetchBudget: z.number(), postBudget: z.number(), playBudget: z.number(), allowedHosts: z.array(z.string()),
   defaults: z.object({ model: z.string(), fetchBudget: z.number(), postBudget: z.number(), playBudget: z.number(), titlePrefix: z.string() }),
   range: z.tuple([z.number(), z.number()]),

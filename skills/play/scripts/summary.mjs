@@ -21,6 +21,9 @@ export function baseRunId(runIds) {
   return common.join("-") || runIds[0];
 }
 
+// The id every file of a go shares: the runs' own `session`, else what their ids have in common.
+export const sessionOf = (runs) => { const s = new Set(runs.map((x) => x.run.session)); return s.size === 1 && typeof [...s][0] === "string" && [...s][0] ? [...s][0] : baseRunId(runs.map((x) => x.run.runId)); };
+
 const mins = (ms) => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`; };
 
 // runs: [{ run, dir, remoteUrl? }] in the order the teams were tested.
@@ -39,7 +42,7 @@ export function buildDraft(runs, { footer } = {}) {
   const out = [
     "## runit Summary",
     `- Date: ${when}`,
-    `- Run ID: ${baseRunId(runs.map((x) => x.run.runId))}`,
+    `- Run ID: ${sessionOf(runs)}`,
     `- Environment: ${first.env.url ?? first.env.host ?? first.env.name ?? ""}`,
     ...envs[0].params.filter(same).map((p) => `- ${p.label}: ${p.value}`),
     `- Evidence: ${evidence}`,
@@ -71,10 +74,10 @@ export function buildDraft(runs, { footer } = {}) {
   };
   out.push(...block("Blockers", "BLOCKED"), ...block("Bugs", "FAIL"));
   const qs = runs.flatMap((x) => x.run.questions ?? []);
-  if (qs.length) out.push("", "#### Questions", ...qs.map((q, i) => `- Q${i + 1}: ${q.text}${q.relatedAc ? ` (${q.relatedAc})` : ""}${q.severity === "fyi" ? " [FYI]" : ""}`));
+  if (qs.length) out.push("", "#### Questions", ...qs.map((q, i) => `- Q${i + 1}: ${q.text}${q.relatedAc ? ` (${q.relatedAc})` : ""}${q.severity === "FYI" ? " [FYI]" : ""}`));
   const took = mins(Math.max(...runs.map((x) => new Date(x.run.finishedAt))) - Math.min(...runs.map((x) => new Date(x.run.startedAt))));
   out.push("", "####", footer ?? `This run took ${took} of browser testing; tokens and model not measured (run scripts/effort.mjs and pass --footer to replace this line)`);
-  return { key, base: baseRunId(runs.map((x) => x.run.runId)), text: out.join("\n") + "\n" };
+  return { key, base: sessionOf(runs), text: out.join("\n") + "\n" };
 }
 
 // run.json files of one run (one per team) -> the summary file next to them. Never posts anything; a file already there is replaced

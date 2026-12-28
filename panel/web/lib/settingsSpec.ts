@@ -1,7 +1,7 @@
 import type { Settings } from "./types";
 
 // The settings page is this list, rendered. A new setting is one more entry (and the server's applySettings).
-export type SettingField = { name: keyof Pick<Settings, "model" | "fetchBudget" | "postBudget" | "playBudget" | "storage" | "storageTool" | "ticketing" | "ticketingTool" | "titlePrefix">; label: string; hint: (s: Settings) => string; money?: boolean; maxLength?: number };
+export type SettingField = { name: keyof Pick<Settings, "model" | "fetchBudget" | "postBudget" | "playBudget" | "storage" | "ticketing" | "ticketingTool" | "titlePrefix">; label: string; hint: (s: Settings) => string; money?: boolean; maxLength?: number };
 export type SettingSection = { title: string; fields: SettingField[]; footer?: (s: Settings) => string };
 
 export const SETTINGS: SettingSection[] = [
@@ -13,7 +13,6 @@ export const SETTINGS: SettingSection[] = [
   ] },
   { title: "Storage", fields: [
     { name: "storage", label: "Evidence goes to", hint: () => "local, or an https folder link" },
-    { name: "storageTool", label: "Publish with", hint: () => "mcp:<name> or cli:<command>" },
   ] },
   { title: "Tickets", fields: [
     { name: "ticketing", label: "Ticket system", hint: () => "none, or an https address" },
