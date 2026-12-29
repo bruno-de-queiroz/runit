@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { commitVersion } from "../scripts/commit-version.mjs";
 import { FILES, setVersion } from "../scripts/set-version.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -21,13 +22,35 @@ test("set-version writes the same version to every file and nothing else changes
   assert.equal(JSON.parse(readFileSync(join(root, FILES[0]), "utf8")).version, "1.4.0");
 });
 
+test("the version commit is made by GitHub's API on top of HEAD, and the checkout moves to it; a refusal fails the release", async () => {
+  const run = async (reply, status = " M package.json\n") => {
+    const calls = [], sent = [];
+    const git = (...a) => { calls.push(a.join(" ")); return a[0] === "status" ? status : a[0] === "rev-parse" ? "head1\n" : ""; };
+    const request = async (_url, init) => { sent.push(JSON.parse(init.body).variables.input); return { status: 200, json: async () => reply }; };
+    const done = commitVersion("1.4.0", { env: { GITHUB_REPOSITORY: "o/r", GITHUB_TOKEN: "t" }, git, request, read: (f) => Buffer.from(f) });
+    return { done, calls, sent };
+  };
+  const ok = await run({ data: { createCommitOnBranch: { commit: { oid: "new1" } } } });
+  await ok.done;
+  assert.equal(ok.sent[0].expectedHeadOid, "head1");
+  assert.match(ok.sent[0].message.headline, /^chore: .*1\.4\.0 \[skip ci\]$/);
+  assert.deepEqual(ok.sent[0].fileChanges.additions.map((a) => a.path), FILES);
+  assert.deepEqual(ok.calls.slice(-2), ["fetch origin main", "reset --hard new1"]);
+  const refused = await run({ errors: [{ message: "branch moved" }] });
+  await assert.rejects(refused.done, /branch moved/);
+  assert.ok(!refused.calls.some((c) => c.startsWith("reset")));
+  const unchanged = await run({}, "");
+  await unchanged.done;
+  assert.equal(unchanged.sent.length, 0);
+});
+
 test("the release config only touches the two version files, tags vX.Y.Z and the update checker reads those tags", () => {
   const rc = JSON.parse(read(".releaserc.json"));
   assert.deepEqual(rc.branches, ["main"]);
   assert.equal(rc.tagFormat, "v${version}");
-  const git = rc.plugins.find((p) => p[0] === "@semantic-release/git")[1];
-  assert.deepEqual(git.assets.sort(), [...FILES].sort());
-  assert.match(git.message, /\[skip ci\]/);
+  const exec = rc.plugins.find((p) => p[0] === "@semantic-release/exec")[1];
+  assert.match(exec.prepareCmd, /set-version\.mjs .* && node scripts\/commit-version\.mjs /);
+  assert.ok(!rc.plugins.some((p) => p[0] === "@semantic-release/git"), "its commits are unsigned, which main refuses");
   const rules = rc.plugins[0][1].releaseRules;
   assert.deepEqual(rules[0], { breaking: true, release: "major" }, "first, so a breaking feat/chore is a major release");
   assert.equal(rules.find((r) => r.type === "feat").release, "minor");

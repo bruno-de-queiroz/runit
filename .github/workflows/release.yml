@@ -1,7 +1,7 @@
 name: release
 # Every commit to main: the shared checks (checks.yml: typecheck, lint, build, panel/dist is current, tests; ubuntu only); if they all pass, semantic-release reads the conventional commits, creates the
-# tag and the GitHub release, and pushes one `chore: bump version to X [skip ci]` commit (package.json and .claude-plugin/plugin.json)
-# with the workflow's own token. Same shape as the oosh pipeline.
+# tag and the GitHub release, and adds one `chore: bump version to X [skip ci]` commit (package.json and .claude-plugin/plugin.json)
+# with the workflow's own token, through GitHub's API so that it is signed (scripts/commit-version.mjs).
 on:
   workflow_dispatch:
   push:
@@ -42,7 +42,7 @@ jobs:
         run: echo "changed=$(node scripts/ships-changes.mjs)" >> "$GITHUB_OUTPUT"
       - name: Install the release tooling (not a dependency of the plugin)
         if: steps.ships.outputs.changed == 'true'
-        run: npm install --no-save --no-package-lock semantic-release@24 @semantic-release/exec@6 @semantic-release/git@10 conventional-changelog-conventionalcommits@8
+        run: npm install --no-save --no-package-lock semantic-release@24 @semantic-release/exec@6 conventional-changelog-conventionalcommits@8
       - run: npx semantic-release
         if: steps.ships.outputs.changed == 'true'
         env:
