@@ -19,6 +19,7 @@
       ]
     }],
     ["@semantic-release/release-notes-generator", { "preset": "conventionalcommits" }],
-    ["@semantic-release/exec", { "prepareCmd": "node scripts/set-version.mjs ${nextRelease.version} && node scripts/commit-version.mjs ${nextRelease.version}" }]
+    ["@semantic-release/exec", { "prepareCmd": "node scripts/set-version.mjs ${nextRelease.version} && node scripts/commit-version.mjs ${nextRelease.version}" }],
+    ["@semantic-release/github", { "successComment": false, "failComment": false, "releasedLabels": false }]
   ]
 }

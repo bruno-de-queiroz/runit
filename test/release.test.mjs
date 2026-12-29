@@ -48,6 +48,7 @@ test("the release config only touches the two version files, tags vX.Y.Z and the
   const rc = JSON.parse(read(".releaserc.json"));
   assert.deepEqual(rc.branches, ["main"]);
   assert.equal(rc.tagFormat, "v${version}");
+  assert.ok(rc.plugins.some((p) => p[0] === "@semantic-release/github"), "publishes the GitHub release");
   const exec = rc.plugins.find((p) => p[0] === "@semantic-release/exec")[1];
   assert.match(exec.prepareCmd, /set-version\.mjs .* && node scripts\/commit-version\.mjs /);
   assert.ok(!rc.plugins.some((p) => p[0] === "@semantic-release/git"), "its commits are unsigned, which main refuses");
