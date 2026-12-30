@@ -8,7 +8,7 @@
 //    a clip or screenshot not named after the run id can be mixed up with another run's files of the same ticket.
 // Usage: validate-run.mjs <run.json> [--downgrade]   (--downgrade rewrites invalid PASS to UNVERIFIABLE)
 import { NAME as CASSETTE_NAME, requiredLabels } from "../../../lib/cassette.mjs";
-import { httpsUrl, PROVIDER } from "../../../lib/url.mjs";
+import { httpsUrl, isKey, PROVIDER } from "../../../lib/url.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { readConfig } from "../../../lib/config.mjs";
 import { isMain } from "../../../lib/is-main.mjs";
@@ -37,7 +37,7 @@ export function validateRun(run, { ticketLink = false, required = [] } = {}) {
   for (const k of ["runId", "mode", "startedAt", "runner", "harness"]) {
     if (!filled(run?.[k])) fail(k, "required string");
   }
-  if (!filled(run?.session)) fail("session", "required: one id shared by every journey of this go (the base run id), so the dashboard groups them as one run");
+  if (!isKey(run?.session)) fail("session", "required: one id shared by every journey of this go (the base run id: letters, digits, \".\", \"_\" and \"-\"), so the dashboard groups them as one run");
   if (!MODES.includes(run?.mode)) fail("mode", `must be one of ${MODES.join(", ")}`);
   if (!filled(run?.ticket?.key)) fail("ticket.key", "required");
   if (!filled(run?.env?.url)) fail("env.url", "required");

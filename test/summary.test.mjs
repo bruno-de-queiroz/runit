@@ -49,3 +49,12 @@ test("the summary is named after the runs' session, not a guess from their ids",
   assert.equal(sessionOf([r("20261207-1432-ab12-store-manager"), r("20261207-1432-ab12-store-viewer")]), "20261207-1432-ab12");
   assert.equal(sessionOf([{ run: { runId: "a-x" } }, { run: { runId: "a-y" } }]), "a"); // no session: what the ids share
 });
+
+test("a session id that is not a plain name never becomes part of a file path, and a clip uploaded without its own link points at the evidence folder", async () => {
+  const run = example;
+  assert.equal(sessionOf([{ run: { ...run, session: "../../tmp/evil" } }]), run.runId);
+  assert.equal(sessionOf([{ run: { ...run, session: "ok-session.1" } }]), "ok-session.1");
+  const clip = run.video.path.split("/").pop();
+  const { text } = buildDraft([{ run, dir: "/x", remote: { url: "https://d.example/F", files: { [clip]: { id: "ID" } } } }]);
+  assert.match(text, /\[[^\]]+\]\(https:\/\/d\.example\/F\)/); assert.doesNotMatch(text, /\/x\//);
+});

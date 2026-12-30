@@ -11,6 +11,7 @@ import { tilde } from "../../../lib/home.mjs";
 import { readPublish } from "../../../lib/publish.mjs";
 import { baseName } from "../../../lib/platform.mjs";
 import { paramsOf } from "../../../lib/run-file.mjs";
+import { isKey } from "../../../lib/url.mjs";
 
 const EMOJI = { PASS: "✅", FAIL: "❌", BLOCKED: "🚫", UNVERIFIABLE: "❓", NOT_RUN: "⚪" };
 
@@ -23,7 +24,7 @@ export function baseRunId(runIds) {
 }
 
 // The id every file of a go shares: the runs' own `session`, else what their ids have in common.
-export const sessionOf = (runs) => { const s = new Set(runs.map((x) => x.run.session)); return s.size === 1 && typeof [...s][0] === "string" && [...s][0] ? [...s][0] : baseRunId(runs.map((x) => x.run.runId)); };
+export const sessionOf = (runs) => { const s = new Set(runs.map((x) => x.run.session)); return s.size === 1 && isKey([...s][0]) ? [...s][0] : baseRunId(runs.map((x) => x.run.runId)); };
 
 const mins = (ms) => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`; };
 
@@ -60,7 +61,8 @@ export function buildDraft(runs, { footer } = {}) {
     ...runs.map((x, i) => {
       const clip = x.run.video?.path;
       if (!clip) return `- ${names[i]}: no clip recorded`;
-      const url = x.remote?.files?.[baseName(clip)]?.url; // recorded by record-publish.mjs once the clip is uploaded
+      // recorded by record-publish.mjs once the clip is uploaded; a clip recorded without its own link is in the run's evidence folder
+      const held = x.remote?.files?.[baseName(clip)], url = held?.url ?? (held ? x.remote.url : undefined);
       return url ? `- [${names[i]}](${url})` : `- ${names[i]}: ${tilde(join(x.dir, clip))}`;
     }),
   ];
