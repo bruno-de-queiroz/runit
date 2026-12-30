@@ -57,6 +57,6 @@ export type CassetteMatch = z.infer<typeof CassetteMatch>;
 // How long a test session took (lib/analytics.mjs): total, per phase, the agent's work, the wait for the runner.
 export const Session = z.object({
   key: z.string(), startedAt: z.string(), endedAt: z.string().optional(), open: z.boolean(), totalMs: z.number(), journeys: z.array(z.string()),
-  phases: z.array(z.object({ phase: z.string(), ms: z.number() })), turns: z.number(), agentMs: z.number(), waitMs: z.number(), costUsd: z.number().optional(),
+  phases: z.array(z.object({ phase: z.string(), ms: z.number(), tokens: z.object({ calls: z.number(), input: z.number(), output: z.number(), cacheWrite: z.number(), cacheRead: z.number() }).optional() })), turns: z.number(), agentMs: z.number(), waitMs: z.number(), costUsd: z.number().optional(),
 });
 export type Session = z.infer<typeof Session>;

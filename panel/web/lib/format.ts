@@ -4,4 +4,6 @@ export const when = (iso: string | null | undefined, o: Intl.DateTimeFormatOptio
 export const minsSince = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
 // "45 s", "3 min", "1 h 05 min": a length of time for people.
 export const span = (ms: number) => { const s = Math.round(ms / 1000); if (s < 60) return `${s} s`; const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`; };
+// 1234 -> "1.2k", 2_300_000 -> "2.3M".
+export const compact = (n: number) => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
