@@ -7,7 +7,7 @@ import { Field } from "./Field";
 
 // The runs of one session are organised by journey when they all name one and there is more than one: a tab per journey, and inside it a take,
 // the run of that journey with one set of parameters (TakeSelect, in the side panel). Otherwise there is one row of tabs, a tab per take.
-export const byJourney = (runs: Run[]) => new Set(runs.map((x) => x.env.journey)).size > 1 && runs.every((x) => !!x.env.journey);
+const byJourney = (runs: Run[]) => new Set(runs.map((x) => x.env.journey)).size > 1 && runs.every((x) => !!x.env.journey);
 
 const take = (x: Run, withParams: boolean) => <><StatusGlyph status={worst(x.counts)} /><span>{journeyName(x)}</span>{withParams && <Text as="span" tone="small">{paramsLine(x)}</Text>}</>;
 

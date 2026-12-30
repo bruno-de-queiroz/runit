@@ -16,7 +16,7 @@ for (const d of [".runit"]) Object.assign(files, {
   [`${home}/${d}/runs/x/own.js`]: "async (page) => { await page.screencast.start({ path: 'a.webm' }); }",
   [`${home}/${d}/runs/x/plain.js`]: "async (page) => page.title()",
 });
-const run = (tool, input) => check({ tool_name: tool, tool_input: input }, { home, cwd: "/repo", read: (p) => {
+const run = (tool, input) => check({ tool_name: tool, tool_input: input }, { home, env: {}, cwd: "/repo", read: (p) => {
   if (!(p in files)) throw new Error("ENOENT");
   return files[p];
 } });

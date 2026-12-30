@@ -17,7 +17,7 @@ import { isMain } from "../lib/is-main.mjs";
 import { pluginVersion } from "../lib/version.mjs";
 import { readConfig } from "../lib/config.mjs";
 import { hostAllowed } from "../lib/doctor.mjs";
-import { adapterFor } from "../lib/agent/index.mjs";
+import claude from "../lib/agent/claude.mjs";
 import { createAgentRunner } from "../lib/agent/runner.mjs";
 import { saveSettings, settingsView } from "../lib/settings.mjs";
 
@@ -28,7 +28,7 @@ type Loose = (...a: never[]) => unknown;
 const STALE_MS = 10 * 60_000;
 export type PanelOptions = {
   localDir?: string; loadLocalRuns?: (dir: string) => Promise<Omit<Listing, "at">>; active?: () => unknown; clear?: () => void; config?: () => unknown;
-  adapter?: (config: unknown) => unknown; runTask?: Loose; cassettes?: () => { name: string; origin: string; errors: string[]; header?: { version?: unknown; match?: { hosts?: unknown } } }[]; save?: (patch: Record<string, unknown>) => Promise<unknown> | unknown;
+  adapter?: (config: unknown) => unknown; runTask?: Loose; cassettes?: () => { name: string; errors: string[]; header?: { version?: unknown } }[]; save?: (patch: Record<string, unknown>) => Promise<unknown> | unknown;
 };
 type AgentRunner = { view(): { state?: string } | null; start(type: string, params: object): { ok: true; view: unknown } | { ok: false; status: number; error: string }; cancel(id: string): { ok: true; view: unknown } | { ok: false; status: number; error: string } };
 const makeAgent = createAgentRunner as unknown as (o: Record<string, unknown>) => AgentRunner;
@@ -39,9 +39,9 @@ const VERSION = pluginVersion(); // read once: a server keeps answering with the
 const LOCAL_HOST = /^(127\.0\.0\.1|localhost)(:\d+)?$/;
 
 type CassetteItem = ReturnType<NonNullable<PanelOptions["cassettes"]>>[number];
-const cassetteView = (c: CassetteItem) => ({ name: c.name, origin: c.origin, version: c.header?.version ?? null, hosts: Array.isArray(c.header?.match?.hosts) ? (c.header.match.hosts as unknown[]).filter((h) => typeof h === "string") : [], valid: c.errors.length === 0, inputs: inputsOf(c) });
+const cassetteView = (c: CassetteItem) => ({ name: c.name, version: c.header?.version ?? null, valid: c.errors.length === 0, inputs: inputsOf(c) });
 
-export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal as PanelOptions["loadLocalRuns"] & {}, active = readActive as () => unknown, clear = clearActive as () => void, config = readConfig as () => unknown, adapter = adapterFor as (c: unknown) => unknown, runTask, cassettes = listCassettes as NonNullable<PanelOptions["cassettes"]>, save = saveSettings as NonNullable<PanelOptions["save"]> }: PanelOptions = {}): Server {
+export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal as PanelOptions["loadLocalRuns"] & {}, active = readActive as () => unknown, clear = clearActive as () => void, config = readConfig as () => unknown, adapter = () => claude, runTask, cassettes = listCassettes as NonNullable<PanelOptions["cassettes"]>, save = saveSettings as NonNullable<PanelOptions["save"]> }: PanelOptions = {}): Server {
   let local: Listing | null = null;
   const token = randomBytes(24).toString("hex"); // per server start; only this page can read it (a cross-site page cannot read our responses)
   const readLocal = async (force?: boolean): Promise<Listing> => {
@@ -166,15 +166,14 @@ export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal 
       if (url.pathname === "/api/active") return json({ active: active(), runit: { version: VERSION, pid: process.pid }, agentToken: token }, 200, { "cache-control": "no-store" });
       if (url.pathname === "/api/runs") {
         const s = await readLocal(url.searchParams.has("refresh"));
-        const keys = s.runs.map((k: { localPath: string }) => ({ ...k, localPath: tilde(k.localPath) }));
-        return json({ localDir: tilde(localDir), loadedAt: new Date(s.at).toISOString(), keys });
+        return json({ keys: s.runs.map((k) => ({ ...k, localPath: tilde(k.localPath) })) });
       }
       // The summarys (<base-run-id>-summary.md in the local mirror). runit only reads and edits these local files;
       // sending anything anywhere is the agent's job, never the dashboard's.
       // How long each test session of a ticket took, as runit measured it (read only).
       if (url.pathname === "/api/analytics") return json({ sessions: sessionsOf(activeFile(), url.searchParams.get("key") ?? "") }, 200, { "cache-control": "no-store" });
       if (url.pathname === "/api/summary" || url.pathname.startsWith("/api/summary/")) return summary(req, res, url, json);
-      // Read only: which cassettes exist and what each asks for (the play form shows them); names, origin, host patterns and parameters, never their files or where they are.
+      // Read only: which cassettes exist and what each asks for (the play form shows them); names, versions and parameters, never their files or where they are.
       if (url.pathname === "/api/cassettes") return json({ cassettes: cassettes().map(cassetteView) }, 200, { "cache-control": "no-store" });
       // Which cassette fits an environment (by its host only, as the run does): one, a tie to choose from, none, or never.
       if (url.pathname === "/api/cassettes/match") {

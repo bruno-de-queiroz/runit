@@ -21,7 +21,7 @@ export function Header() {
       <label className="relative max-w-md flex-1">
         <span className="sr-only">Search tickets, journeys and parameters</span>
         <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-mute" />
-        <Input id="q" type="search" prefix={undefined} className="rounded-full pl-9" placeholder="Search tickets, journeys, parameters" autoComplete="off" value={q}
+        <Input id="q" type="search" className="rounded-full pl-9" placeholder="Search tickets, journeys, parameters" autoComplete="off" value={q}
           onChange={(e) => void navigate({ to: "/", search: (p: Record<string, unknown>) => ({ ...p, q: e.target.value || undefined }), replace: onList })} />
       </label>
       <div className="ml-auto flex items-center gap-3">

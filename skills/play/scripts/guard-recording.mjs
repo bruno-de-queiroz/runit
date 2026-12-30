@@ -9,16 +9,14 @@
 // Anything else passes untouched. Never blocks on its own errors.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { expand } from "../../../lib/home.mjs";
-import { isAbsolute, join, resolve, sep } from "node:path";
+import { dataDir, expand } from "../../../lib/home.mjs";
+import { isAbsolute, resolve, sep } from "node:path";
 import { isMain } from "../../../lib/is-main.mjs";
 
 // The flow helper carries this marker; the guard only lets a recording run through code that has it.
 export const FLOW_MARKER = "runit:flow-helper v2";
-const FLOW_MARKERS = /runit:flow-helper v2/;
-// The plugin's own Playwright server (mcp__plugin_<plugin>_playwright__...) and its data folder.
+// The plugin's own Playwright server (mcp__plugin_<plugin>_playwright__...).
 const OWN_SERVER = /^mcp__plugin_runit_/;
-const dataDirs = (home) => [join(home, ".runit")];
 const under = (path, dir) => path === dir || path.startsWith(dir + sep);
 const FIX =
   "Record only with the flow helper: compose it with scripts/compose-flow.mjs into ~/.runit/runs/<run-id>-<journey-slug>/flow.js, " +
@@ -30,7 +28,7 @@ const RUN_CODE = /__browser_run_code_unsafe$/;
 const SCREENCAST = /screencast\s*\.\s*(start|stop|showChapter|showOverlay|showActions)\b/;
 
 // Returns a deny reason, or null to let the call through.
-export function check(input, { home = homedir(), cwd = process.cwd(), read = (p) => readFileSync(p, "utf8") } = {}) {
+export function check(input, { home = homedir(), env = process.env, cwd = process.cwd(), read = (p) => readFileSync(p, "utf8") } = {}) {
   const tool = String(input?.tool_name ?? "");
   const args = input?.tool_input ?? {};
   if (VIDEO_TOOL.test(tool)) return `Video tools are not used for test clips: they keep recording while the model thinks. ${FIX}`;
@@ -45,14 +43,14 @@ export function check(input, { home = homedir(), cwd = process.cwd(), read = (p)
   if (typeof args.filename === "string") {
     const expanded = expand(args.filename, home);
     const path = isAbsolute(expanded) ? expanded : resolve(cwd, expanded);
-    if (!uatServer && !dataDirs(home).some((d) => under(path, d))) return null;
+    if (!uatServer && !under(path, dataDir(env, home))) return null;
     let text;
     try {
       text = read(path);
     } catch {
       return null; // the tool itself reports a missing file
     }
-    if (SCREENCAST.test(text) && !FLOW_MARKERS.test(text))
+    if (SCREENCAST.test(text) && !text.includes(FLOW_MARKER))
       return `This file records video but is not composed from the flow helper. ${FIX}`;
   }
   return null;

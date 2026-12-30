@@ -26,7 +26,7 @@ export type AgentTask = z.infer<typeof AgentTask>;
 export const Settings = z.object({
   storage: z.string(), ticketing: z.string(), ticketingTool: z.string(), titlePrefix: z.string(),
   model: z.string(), fetchBudget: z.number(), postBudget: z.number(), playBudget: z.number(), allowedHosts: z.array(z.string()),
-  defaults: z.object({ model: z.string(), fetchBudget: z.number(), postBudget: z.number(), playBudget: z.number(), titlePrefix: z.string() }),
+  defaults: z.object({ model: z.string() }),
   range: z.tuple([z.number(), z.number()]),
 });
 export type Settings = z.infer<typeof Settings>;
@@ -46,8 +46,7 @@ export const STEPS = [
 ] as const;
 
 const Input = z.object({ name: z.string(), label: z.string(), plural: z.string().optional(), hint: z.string().optional(), default: z.string().optional(), required: z.boolean(), list: z.boolean() });
-export type CassetteInput = z.infer<typeof Input>;
-const Cassette = z.object({ name: z.string(), origin: z.string(), version: z.union([z.string(), z.number()]).nullable(), hosts: z.array(z.string()), valid: z.boolean(), inputs: z.array(Input) });
+const Cassette = z.object({ name: z.string(), version: z.union([z.string(), z.number()]).nullable(), valid: z.boolean(), inputs: z.array(Input) });
 export const Cassettes = z.object({ cassettes: z.array(Cassette) });
 export type CassetteInfo = z.infer<typeof Cassette>;
 // Which cassette fits an environment: one, a tie to choose from, none, never (the host must not be tested), or a name that is unknown / not valid.
@@ -56,7 +55,7 @@ export type CassetteMatch = z.infer<typeof CassetteMatch>;
 
 // How long a test session took (lib/analytics.mjs): total, per phase, the agent's work, the wait for the runner.
 export const Session = z.object({
-  key: z.string(), startedAt: z.string(), endedAt: z.string().optional(), open: z.boolean(), totalMs: z.number(), journeys: z.array(z.string()),
-  phases: z.array(z.object({ phase: z.string(), ms: z.number(), tokens: z.object({ calls: z.number(), input: z.number(), output: z.number(), cacheWrite: z.number(), cacheRead: z.number() }).optional() })), turns: z.number(), agentMs: z.number(), waitMs: z.number(), costUsd: z.number().optional(),
+  startedAt: z.string(), endedAt: z.string().optional(), open: z.boolean(), totalMs: z.number(), journeys: z.array(z.string()),
+  phases: z.array(z.object({ phase: z.string(), ms: z.number(), tokens: z.object({ input: z.number(), output: z.number(), cacheWrite: z.number(), cacheRead: z.number() }).optional() })), turns: z.number(), agentMs: z.number(), waitMs: z.number(), costUsd: z.number().optional(),
 });
 export type Session = z.infer<typeof Session>;

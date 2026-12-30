@@ -3,14 +3,14 @@ import { Button as SdkButton } from "@ui-sdk/react/button";
 import { cx } from "../../lib/cx";
 
 const BASE = "inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full border font-medium disabled:cursor-not-allowed disabled:opacity-45";
-export const BUTTON_VARIANTS = {
+const BUTTON_VARIANTS = {
   default: "border-line bg-surface text-ink hover:bg-hover",
   primary: "border-action bg-action text-on-action hover:opacity-90 disabled:border-line disabled:bg-chip disabled:text-mute disabled:opacity-100",
   danger: "border-fail bg-fail text-surface hover:opacity-90 disabled:border-line disabled:bg-chip disabled:text-mute disabled:opacity-100",
   dangerQuiet: "border-line bg-surface text-fail hover:bg-hover",
   text: "border-transparent bg-transparent text-ink hover:bg-hover",
 } as const;
-export type ButtonVariant = keyof typeof BUTTON_VARIANTS;
+type ButtonVariant = keyof typeof BUTTON_VARIANTS;
 
 type Common = { variant?: ButtonVariant; icon?: boolean; children?: ReactNode };
 

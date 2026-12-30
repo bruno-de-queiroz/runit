@@ -2,6 +2,8 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { z } from "zod";
 import { Active, AgentTask, CassetteMatch, Cassettes, Session, Settings } from "./types";
+import { read, write } from "./stored";
+import { loadRuns } from "./runs";
 
 export const cassettesQuery = queryOptions({ queryKey: ["cassettes"], queryFn: async () => Cassettes.parse(await api("/api/cassettes")).cassettes, staleTime: 60_000 });
 // The cassette that fits an environment (or the one the runner chose): what the play form asks for beyond the ticket, the environment and the journeys.
@@ -31,7 +33,6 @@ export const agentChanged = {
 };
 
 // The last agent task whose outcome the runner has seen (kept in this browser), so a finished task is reported once (shared by the browser's tabs: a tab hears the others through the storage event).
-import { read, write } from "./stored";
 export const AGENT_SEEN_KEY = "runit.agentSeen";
 export const agentSeenQuery = queryOptions({ queryKey: ["agentSeen"], staleTime: Infinity, queryFn: () => read(AGENT_SEEN_KEY) });
 // The task an open dialog is following right now: the header leaves its outcome to that dialog.
@@ -39,9 +40,8 @@ export const agentWatchedQuery = queryOptions({ queryKey: ["agentWatched"], stal
 export const markAgentSeen = (qc: QueryClient, id: string) => { write(AGENT_SEEN_KEY, id); qc.setQueryData(agentSeenQuery.queryKey, id); };
 
 // Brand marks for the places runs are held (a lookup the server ships); unknown providers get a neutral icon.
-export type Marks = { aliases: Record<string, string>; icons: Record<string, { body: string; width: number; height: number }> };
+type Marks = { aliases: Record<string, string>; icons: Record<string, { body: string; width: number; height: number }> };
 export const marksQuery = queryOptions({ queryKey: ["marks"], staleTime: Infinity, queryFn: async (): Promise<Marks> => (await fetch("/marks.json")).json() });
 
-import { loadRuns } from "./runs";
 export const analyticsQuery = (key: string) => queryOptions({ queryKey: ["analytics", key], queryFn: async () => z.array(Session).parse((await api<{ sessions: unknown }>(`/api/analytics?key=${encodeURIComponent(key)}`)).sessions) });
 export const runsQuery = queryOptions({ queryKey: ["runs"], queryFn: () => loadRuns() });

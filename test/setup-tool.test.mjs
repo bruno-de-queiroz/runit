@@ -18,10 +18,10 @@ test("a tool is mcp:<name> or cli:<command>, by name only", () => {
   for (const bad of ["", "gws", "http:x", "cli:", "cli:a b", "cli:../x", "mcp:" + "a".repeat(61), "cli:$(x)"]) assert.throws(() => toolFrom(bad), /not "mcp:/, bad);
 });
 
-test("the settings accept a tool on a remote and refuse a malformed one", () => {
-  const ok = normalize({ storage: { kind: "remote", url: "https://s.example/f", tool: { kind: "cli", name: "gws" } } });
-  assert.equal(ok.storage.tool.name, "gws");
-  assert.throws(() => normalize({ storage: { kind: "remote", url: "https://s.example/f", tool: { kind: "ssh", name: "x" } } }), /tool must be/);
+test("the settings accept a tool on the ticket system and refuse a malformed one", () => {
+  const ok = normalize({ ticketing: { kind: "remote", url: "https://t.example", tool: { kind: "cli", name: "tix" } } });
+  assert.equal(ok.ticketing.tool.name, "tix");
+  assert.throws(() => normalize({ ticketing: { kind: "remote", url: "https://t.example", tool: { kind: "ssh", name: "x" } } }), /tool must be/);
   assert.throws(() => normalize({ ticketing: { kind: "remote", url: "https://t.example", tool: "gws" } }), /tool must be/);
 });
 

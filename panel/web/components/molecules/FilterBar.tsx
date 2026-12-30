@@ -5,7 +5,7 @@ import { TABS, type Filters, type Tab } from "../../lib/runs";
 import { cx } from "../../lib/cx";
 
 const ALL = "__all";
-export type FilterOptions = { journey: string[]; cassette: string[]; env: string[]; params: { label: string; values: string[] }[] };
+type FilterOptions = { journey: string[]; cassette: string[]; env: string[]; params: { label: string; values: string[] }[] };
 
 // Tabs by verdict, then the filters; every choice is written to the URL by the page.
 export function FilterBar({ tab, onTab, counts, filters, options, onFilter, onParam, onClear, selection }: {

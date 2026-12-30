@@ -2,7 +2,7 @@ import type { Settings } from "./types";
 
 // The settings page is this list, rendered. A new setting is one more entry (and the server's applySettings).
 export type SettingField = { name: keyof Pick<Settings, "model" | "fetchBudget" | "postBudget" | "playBudget" | "storage" | "ticketing" | "ticketingTool" | "titlePrefix">; label: string; hint: (s: Settings) => string; money?: boolean; maxLength?: number };
-export type SettingSection = { title: string; fields: SettingField[]; footer?: (s: Settings) => string };
+type SettingSection = { title: string; fields: SettingField[]; footer?: (s: Settings) => string };
 
 export const SETTINGS: SettingSection[] = [
   { title: "Background agent", footer: (s) => `Each budget is between $${s.range[0]} and $${s.range[1]}.`, fields: [

@@ -56,11 +56,11 @@ export function AgentLink() {
   const doing = DOING[t.type] ?? "Working";
   // A play run has its own page (its steps, its questions): the pill goes there instead of opening a small window.
   const playPage = t.type === "play" && t.key ? { to: "/$key/play" as const, params: { key: t.key } } : null;
-  if (running && playPage) return <Pill short tone="accent" live {...playPage} title="A play run is in progress. Click to follow it."><Spinner /><span className="truncate">{doing}…</span></Pill>;
-  if (playPage && answer && (answer.status === "needs_input" || answer.status === "needs_login")) return <Pill short tone="warn" live {...playPage} title="The play run is waiting for you. Click to answer."><Icon name="alert" className="size-4 flex-none text-warn" /><span className="truncate">{doing}: {answer.status === "needs_login" ? "needs a login" : "needs your input"}</span></Pill>;
+  if (running && playPage) return <Pill tone="accent" live {...playPage} title="A play run is in progress. Click to follow it."><Spinner /><span className="truncate">{doing}…</span></Pill>;
+  if (playPage && answer && (answer.status === "needs_input" || answer.status === "needs_login")) return <Pill tone="warn" live {...playPage} title="The play run is waiting for you. Click to answer."><Icon name="alert" className="size-4 flex-none text-warn" /><span className="truncate">{doing}: {answer.status === "needs_login" ? "needs a login" : "needs your input"}</span></Pill>;
   if (running) return (
     <>
-      <Pill short tone="accent" live title="The background agent is working. Click to see its progress." onClick={() => setOpen(true)}>
+      <Pill tone="accent" live title="The background agent is working. Click to see its progress." onClick={() => setOpen(true)}>
         <Spinner /><span className="truncate">{doing}…</span>
       </Pill>
       <Modal open={open} onClose={() => setOpen(false)} title={doing} description="The background agent is working on this machine. You can close this window; it keeps going."
@@ -74,7 +74,7 @@ export function AgentLink() {
   const { tone, title, detail } = problem(answer, " Start it again from the page that asked.");
   return (
     <>
-      <Pill short tone={failed ? "fail" : "mute"} title={`${doing}: ${title.toLowerCase()}. Click to see why.`} onClick={() => setOpen(true)}>
+      <Pill tone={failed ? "fail" : "mute"} title={`${doing}: ${title.toLowerCase()}. Click to see why.`} onClick={() => setOpen(true)}>
         <span className="truncate">{failed ? `${doing} failed` : `${doing}: ${title.toLowerCase()}`}</span>
       </Pill>
       <Modal open={open} onClose={() => { setOpen(false); markAgentSeen(qc, t.id); }} title={doing}>

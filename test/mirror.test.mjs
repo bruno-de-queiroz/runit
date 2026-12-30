@@ -13,7 +13,7 @@ function mirror() {
   writeFileSync(clip, "x");
   const listing = (drive) => ({
     media: new Map([["m1", { name: "r1.webm", path: clip }]]),
-    runs: [{ key: "SC-1", runs: [{ runId: "r1", clips: [{ id: "m1" }], shots: {}, publish: drive ? { remote: { url: "https://store.example/F", files: { "r1.webm": { id: "ID" } } } } : null }] }],
+    runs: [{ key: "SC-1", localPath: dir, runs: [{ runId: "r1", clips: [{ id: "m1" }], shots: {}, publish: drive ? { remote: { url: "https://store.example/F", files: { "r1.webm": { id: "ID" } } } } : null }] }],
   });
   return { root, dir, clip, listing };
 }
@@ -107,10 +107,9 @@ test("a dangling link inside an entry does not break the fingerprint", () => {
 test("freeing an entry refuses a session usage file no remote copy is recorded for", () => {
   const m = mirror();
   writeFileSync(join(m.dir, "r1-session-usage.json"), "{}");
-  const refused = freeEntry({ ...m.listing(true), runs: [{ ...m.listing(true).runs[0], localPath: m.dir }] }, m.root, "SC-1");
+  const refused = freeEntry(m.listing(true), m.root, "SC-1");
   assert.deepEqual([refused.status, refused.files], [409, ["r1-session-usage.json"]]);
   const l = m.listing(true);
-  l.runs[0].localPath = m.dir;
   l.runs[0].runs[0].publish.remote.files["r1-session-usage.json"] = { id: "U" };
   assert.equal(freeEntry(l, m.root, "SC-1").status, 200);
 });

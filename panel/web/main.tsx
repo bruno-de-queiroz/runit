@@ -10,7 +10,4 @@ import "./styles.css";
 import { applyTheme, getTheme } from "./lib/theme";
 applyTheme(getTheme());
 
-// Old links used #/path; they open the same page by path.
-if (location.hash.startsWith("#/")) history.replaceState(null, "", location.hash.slice(1));
-
 createRoot(document.getElementById("root")!).render(<StrictMode><QueryClientProvider client={queryClient}><ToastProvider><DroppedProvider><RouterProvider router={router} /></DroppedProvider></ToastProvider></QueryClientProvider></StrictMode>);

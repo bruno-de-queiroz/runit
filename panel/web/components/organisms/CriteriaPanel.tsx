@@ -12,7 +12,7 @@ import { Section } from "../molecules/Section";
 const SEVERITY: Record<string, string> = { blocker: "Blocker", "likely-bug": "Likely bug", question: "Question", FYI: "FYI" };
 
 // The side of the detail page: the criteria (grouped by journey when the run has journeys), the open questions, and any screenshot that belongs to neither.
-export function CriteriaPanel({ run, inRun, earlier = [], onOpen }: { run: Run; inRun: Run[]; earlier?: Run[]; onOpen?: (id: string) => void }) {
+export function CriteriaPanel({ run, inRun, earlier, onOpen }: { run: Run; inRun: Run[]; earlier: Run[]; onOpen: (id: string) => void }) {
   // A journey gets a block when this run or a run of its session covers it; ids that only an older session knew are not shown as blocks.
   const shown = run.acs.filter((a) => !a.na || inRun.some((x) => x.env.journey === journeyOf(a)));
   const own = run.env.journey, grouped = !!own && new Set(shown.map((a) => journeyOf(a) ?? "?")).size > 1; // one journey needs no heading
@@ -50,7 +50,7 @@ export function CriteriaPanel({ run, inRun, earlier = [], onOpen }: { run: Run; 
       {earlier.length > 0 && (
         <Section title="Still current from earlier sessions" count={earlier.length}>
           <div className="grid gap-1">{earlier.map((x) => (
-            <button key={x.id} type="button" onClick={() => onOpen?.(x.id)} className="flex w-full cursor-pointer items-center gap-2 rounded-md py-1.5 text-left hover:bg-hover">
+            <button key={x.id} type="button" onClick={() => onOpen(x.id)} className="flex w-full cursor-pointer items-center gap-2 rounded-md py-1.5 text-left hover:bg-hover">
               <StatusGlyph status={worst(x.counts)} /><span className="min-w-0 truncate font-medium">{journeyName(x)}</span><Text as="span" tone="small" className="ml-auto flex-none">{when(x.startedAt, { dateStyle: "medium" })}</Text>
             </button>
           ))}</div>

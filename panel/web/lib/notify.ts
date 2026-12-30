@@ -2,7 +2,7 @@
 // Permission is asked once, when a task starts; without it, or where notifications do not exist, nothing happens and the page itself still says it all.
 const supported = () => typeof Notification !== "undefined";
 
-export function askNotifyPermission() {
+function askNotifyPermission() {
   try { if (supported() && Notification.permission === "default") void Notification.requestPermission(); } catch { /* blocked */ }
 }
 

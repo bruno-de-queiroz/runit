@@ -172,7 +172,7 @@ test("an AC of another journey is listed but marked not applicable, and is never
   };
   const files = [{ id: "a", name: "RA-run.json", mimeType: "application/json" }, { id: "b", name: "RB-run.json", mimeType: "application/json" }];
   const bodies = { a: mkRun("RA", "store-team", "A"), b: mkRun("RB", "admin-team", "B") };
-  return runsOfFolder("K-1", { id: "f" }, files, async (f) => bodies[f.id]).then((runs) => {
+  return runsOfFolder("K-1", files, async (f) => bodies[f.id]).then((runs) => {
     const a = runs.find((r) => r.runId === "RA"), b = runs.find((r) => r.runId === "RB");
     assert.deepEqual(a.acs.map((x) => [x.id, x.na ?? false]), [["A1", false], ["B1", true]]);
     assert.deepEqual(b.acs.map((x) => [x.id, x.na ?? false]), [["A1", true], ["B1", false]]);
@@ -188,7 +188,7 @@ test("a run that replaces another turns it into history, so its verdicts stop co
   };
   const bodies = { f1: mk("R-old", "Draft team", "2026-12-16T10:00:00Z", "FAIL"), f2: mk("R-new", "Real team", "2026-12-17T10:00:00Z", "PASS", ["R-old"]), f3: mk("R-other", "Third team", "2026-12-17T11:00:00Z", "PASS") };
   const files = Object.keys(bodies).map((id) => ({ id, name: `${bodies[id].runId}-run.json`, mimeType: "application/json" }));
-  return runsOfFolder("K-1", { id: "f" }, files, async (f) => bodies[f.id]).then((runs) => {
+  return runsOfFolder("K-1", files, async (f) => bodies[f.id]).then((runs) => {
     const by = Object.fromEntries(runs.map((r) => [r.runId, r]));
     assert.equal(by["R-old"].current, false); assert.equal(by["R-old"].group, "2");
     assert.equal(by["R-new"].current, true); assert.equal(by["R-other"].current, true); // a team that replaces nothing still counts
@@ -200,7 +200,7 @@ test("runs are ordered by instant, so a replace holds across different UTC offse
   const mk = (runId, team, at, status, replaces) => { const r = structuredClone(base); r.runId = runId; r.startedAt = at; asJourney(r, team); r.env.journey = "A"; if (replaces) r.env.replaces = replaces; r.acs = [{ id: "A1", text: "t", status, reason: "r", steps: [] }]; return r; };
   const bodies = { f1: mk("R-old", "Draft", "2026-12-16T08:00:00+05:00", "FAIL"), f2: mk("R-new", "Real", "2026-12-16T05:00:00Z", "PASS", ["R-old"]) }; // the old run is really 03:00Z
   const files = Object.keys(bodies).map((id) => ({ id, name: `${bodies[id].runId}-run.json`, mimeType: "application/json" }));
-  return runsOfFolder("K-1", { id: "f" }, files, async (f) => bodies[f.id]).then((runs) => assert.deepEqual(runs.filter((r) => r.current).map((r) => r.runId), ["R-new"]));
+  return runsOfFolder("K-1", files, async (f) => bodies[f.id]).then((runs) => assert.deepEqual(runs.filter((r) => r.current).map((r) => r.runId), ["R-new"]));
 });
 
 test("a criterion that one project did not run but another did is covered, not left behind; one nobody ran stays not run", () => {
@@ -211,7 +211,7 @@ test("a criterion that one project did not run but another did is covered, not l
   };
   const bodies = { f1: mk("R-on", "on", "2026-12-17T10:00:00Z", "PASS", "NOT_RUN", "NOT_RUN"), f2: mk("R-off", "off", "2026-12-17T10:05:00Z", "NOT_RUN", "FAIL", "NOT_RUN") };
   const files = Object.keys(bodies).map((id) => ({ id, name: `${bodies[id].runId}-run.json`, mimeType: "application/json" }));
-  return runsOfFolder("K-1", { id: "f" }, files, async (f) => bodies[f.id]).then((runs) => {
+  return runsOfFolder("K-1", files, async (f) => bodies[f.id]).then((runs) => {
     const by = Object.fromEntries(runs.map((r) => [r.runId, r]));
     assert.deepEqual(by["R-on"].counts, { PASS: 1, FAIL: 0, BLOCKED: 0, UNVERIFIABLE: 0, NOT_RUN: 1 }); // A2 is covered by R-off, A3 nobody ran
     assert.deepEqual(by["R-off"].counts, { PASS: 0, FAIL: 1, BLOCKED: 0, UNVERIFIABLE: 0, NOT_RUN: 1 });
@@ -348,7 +348,7 @@ test("server: pages are paths (any address without an extension gets the app), f
   } finally { srv.close(); }
 });
 
-test("the cassette list is read only and holds no paths: name, origin, version, hosts, valid, inputs; match picks by host", async () => {
+test("the cassette list is read only and holds no paths: name, version, valid, inputs; match picks by host", async () => {
   const mc = { name: "mc", origin: "user", dir: "/secret/dir", errors: [], header: { version: "1.0.0", match: { hosts: ["mc.*.example.com", 7] }, inputs: { project: { label: "Project", required: true } } } };
   const other = { name: "other", origin: "plugin", dir: "/y", errors: [], header: { version: "2.0.0", match: { hosts: ["mc.*.example.com"] } } };
   const bad = { name: "bad", origin: "plugin", dir: "/x", errors: ["nope"], header: { inputs: { a: {} } } };
@@ -358,8 +358,8 @@ test("the cassette list is read only and holds no paths: name, origin, version, 
   const base = `http://127.0.0.1:${srv.address().port}`;
   const get = async (p) => (await fetch(`${base}${p}`)).json();
   assert.deepEqual((await get("/api/cassettes")).cassettes, [
-    { name: "mc", origin: "user", version: "1.0.0", hosts: ["mc.*.example.com"], valid: true, inputs: [{ name: "project", label: "Project", required: true, list: false }] },
-    { name: "bad", origin: "plugin", version: null, hosts: [], valid: false, inputs: [] },
+    { name: "mc", version: "1.0.0", valid: true, inputs: [{ name: "project", label: "Project", required: true, list: false }] },
+    { name: "bad", version: null, valid: false, inputs: [] },
   ]);
   const one = await get("/api/cassettes/match?env=" + encodeURIComponent("https://mc.eu.example.com/p"));
   assert.equal(one.kind, "one"); assert.deepEqual(one.cassettes.map((c) => c.name), ["mc"]);
@@ -398,13 +398,13 @@ test("runs that name no session are grouped by time: back to back is one session
 test("a null env.cassette in a run file does not reach the panel", () => {
   const f = { id: "f", name: "R-run.json", mimeType: "application/json" };
   const body = { ...baseRun(), runId: "R" }; body.env.cassette = null;
-  return runsOfFolder("K-1", { id: "f" }, [f], async () => body).then(([r]) => assert.equal(r.env.cassette, undefined));
+  return runsOfFolder("K-1", [f], async () => body).then(([r]) => assert.equal(r.env.cassette, undefined));
 });
 
 test("a criterion another current run covered is not left behind, across sessions too", async () => {
   const mk = (runId, session, at, a1, a2, name) => { const r = baseRun(); Object.assign(r, { runId, session, startedAt: at }); r.env.journey = "A"; r.env.journeyName = name; r.env.params = []; r.acs = [["A1", a1], ["A2", a2]].map(([id, status]) => ({ id, text: id, status, reason: "r", steps: [] })); return r; };
   const bodies = { f1: mk("R1", "S1", "2026-12-01T10:00:00Z", "PASS", "NOT_RUN", "Admin"), f2: mk("R2", "S2", "2026-12-05T10:00:00Z", "NOT_RUN", "FAIL", "Viewer") };
   const files = Object.keys(bodies).map((id) => ({ id, name: `${bodies[id].runId}-run.json`, mimeType: "application/json" }));
-  const runs = await runsOfFolder("K-1", { id: "f" }, files, async (f) => bodies[f.id]);
+  const runs = await runsOfFolder("K-1", files, async (f) => bodies[f.id]);
   assert.deepEqual(Object.fromEntries(runs.map((r) => [r.runId, r.counts.NOT_RUN])), { R1: 0, R2: 0 });
 });

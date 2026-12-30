@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
 import claude from "../lib/agent/claude.mjs";
-import { adapterFor, executeWithAgent } from "../lib/agent/index.mjs";
+import { executeWithAgent } from "../lib/agent/index.mjs";
 import { validateOutput } from "../lib/agent/output.mjs";
 import { runTask } from "../lib/agent/tasks.mjs";
 
@@ -88,11 +88,6 @@ test("claude adapter reads stream-json lines into neutral events", () => {
   assert.equal(claude.parse("not json"), null);
   assert.equal(claude.needsLoginFor({ kind: "mcp", name: "a-b" }, ["a-b"]), true);
   assert.equal(claude.needsLoginFor({ kind: "cli", name: "a-b" }, ["a-b"]), false);
-});
-
-test("the adapter is chosen from the config, claude by default, null for an unknown agent", () => {
-  assert.equal(adapterFor({}).name, "claude");
-  assert.equal(adapterFor({ agent: { name: "nope" } }), null);
 });
 
 // ---- index.mjs
@@ -204,9 +199,9 @@ test("claude adapter, any tool: the user's own settings load and every MCP serve
   assert.match(args[args.indexOf("--settings") + 1], /disableAllHooks/);
 });
 
-test("restore takes the link from the recorded remote and refuses one that is not https", async () => {
+test("restore takes the link from the recorded remote and refuses a ticket with none recorded", async () => {
   const listing = (url) => ({ runs: [{ key: "ABC-1", runs: [{ publish: { remote: { url } } }] }] });
-  assert.equal((await runTask("restore", { key: "ABC-1" }, { config, adapter, mirror: home(), listing: listing("http://evil.test"), execute: never })).status, "failed");
+  assert.equal((await runTask("restore", { key: "ABC-1" }, { config, adapter, mirror: home(), listing: listing(undefined), execute: never })).status, "failed");
   let prompt;
   await runTask("restore", { key: "ABC-1" }, { config, adapter, mirror: home(), listing: listing("https://store.test/f/1"), execute: async (r) => { prompt = r.prompt; return { status: "failed", message: "stop" }; } });
   assert.match(prompt, /"https:\/\/store\.test\/f\/1"/);

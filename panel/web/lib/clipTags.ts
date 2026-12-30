@@ -61,10 +61,9 @@ const json = <T,>(x: string | undefined, d: T): T => { try { return x ? JSON.par
 export function ticketFromTags(t: Record<string, string>, file: File): Ticket {
   if (t.RUNIT_GENERATOR !== "runit") throw new Error("This clip has no runit tags. Only clips recorded by runit (and stamped by tag-media) can be opened.");
   const markers = json<Run["markers"]>(t.RUNIT_MARKERS, []), counts = json<Run["counts"]>(t.RUNIT_COUNTS, {});
-  const acs = json<Run["acs"] | null>(t.RUNIT_ACS, null)?.map((a) => ({ ...a, shots: [] }))
-    ?? [...new Map(markers.filter((m) => m.ac).map((m) => [m.ac, m])).values()].map((m) => ({ id: m.ac ?? "", text: "", status: m.acStatus ?? "NOT_RUN", reason: "", sourceQuote: "", steps: 0, shots: [] }));
-  const questions = json<Run["questions"] | null>(t.RUNIT_QUESTIONS, null)?.map((q) => ({ severity: q.severity, text: q.text, ac: q.ac, screenshot: null }))
-    ?? markers.filter((m) => m.kind === "question").map((m) => ({ severity: undefined, text: m.label ?? "", ac: m.ac ?? null, screenshot: null }));
+  // tag-media.mjs writes both on every clip it stamps.
+  const acs = json<Run["acs"]>(t.RUNIT_ACS, []).map((a) => ({ ...a, shots: [] }));
+  const questions = json<Run["questions"]>(t.RUNIT_QUESTIONS, []).map((q) => ({ severity: q.severity, text: q.text, ac: q.ac, screenshot: null }));
   const key = t.RUNIT_TICKET || "Clip";
   const run: Run = {
     id: "local", key, slug: "", runId: t.RUNIT_RUN_ID ?? "", group: "local", current: true,

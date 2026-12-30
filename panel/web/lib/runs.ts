@@ -5,22 +5,21 @@ import { Status } from "./types";
 // What /api/runs returns, checked once where it enters the page. Everything below is pure functions on these shapes.
 const Marker = z.object({
   seconds: z.number(), at: z.string(), kind: z.string(), ac: z.string().nullable().optional(), acStatus: Status.nullable().optional(),
-  step: z.number().nullable().optional(), label: z.string().optional(), expected: z.string().optional(), observed: z.string().optional(), screenshot: z.string().nullable().optional(),
-  console: z.array(z.unknown()).optional(), network: z.array(z.unknown()).optional(),
+  label: z.string().optional(), expected: z.string().optional(), observed: z.string().optional(),
 });
 const Usage = z.object({ model: z.string().nullable().optional(), calls: z.number(), input: z.number(), output: z.number(), cacheWrite: z.number(), cacheRead: z.number() });
 export type Usage = z.infer<typeof Usage>;
-const Remote = z.object({ url: z.string().optional(), id: z.string().optional(), provider: z.string().optional(), at: z.string().optional() }).loose(); // keeps `files`: freeable() and remoteHref() read it
+const Remote = z.object({ url: z.string().optional(), id: z.string().optional(), provider: z.string().optional(), at: z.string().optional(), files: z.record(z.string(), z.object({ url: z.string().optional() })).optional() });
 export const Run = z.object({
   id: z.string(), key: z.string(), slug: z.string(), runId: z.string(), group: z.string(), current: z.boolean(),
   ticket: z.object({ key: z.string().optional(), title: z.string().optional(), url: z.string().optional(), provider: z.string().optional() }).partial().optional(),
-  env: z.object({ host: z.string(), name: z.string().optional(), url: z.string().optional(), journey: z.string().optional(), journeyName: z.string().optional(), cassette: z.string().optional(), params: z.array(z.object({ label: z.string(), value: z.string() })) }),
-  mode: z.string().optional(), runner: z.string().optional(), startedAt: z.string().optional(), finishedAt: z.string().nullable().optional(),
-  counts: z.record(z.string(), z.number()).transform((c) => c as Partial<Record<Status, number>>),
+  env: z.object({ host: z.string(), name: z.string().optional(), journey: z.string().optional(), journeyName: z.string().optional(), cassette: z.string().optional(), params: z.array(z.object({ label: z.string(), value: z.string() })) }),
+  mode: z.string().optional(), runner: z.string().optional(), startedAt: z.string().optional(),
+  counts: z.partialRecord(Status, z.number()),
   effort: Usage.nullable().optional().catch(null),
-  markers: z.array(Marker), clips: z.array(z.object({ id: z.string(), url: z.string().optional(), name: z.string(), size: z.number().optional() })),
-  remoteClips: z.array(z.object({ id: z.string().optional(), url: z.string().optional(), name: z.string().optional() }).loose()).optional(), shots: z.record(z.string(), z.string()),
-  acs: z.array(z.object({ id: z.string(), text: z.string(), status: Status, reason: z.string(), sourceQuote: z.string(), steps: z.number(), shots: z.array(z.string()), carried: z.boolean().optional(), na: z.boolean().optional(), absent: z.boolean().optional(), fromAt: z.string().optional() })),
+  markers: z.array(Marker), clips: z.array(z.object({ id: z.string(), url: z.string().optional(), name: z.string() })),
+  remoteClips: z.array(z.object({ name: z.string().optional() })).optional(), shots: z.record(z.string(), z.string()),
+  acs: z.array(z.object({ id: z.string(), text: z.string(), status: Status, reason: z.string(), sourceQuote: z.string(), shots: z.array(z.string()), carried: z.boolean().optional(), na: z.boolean().optional(), fromAt: z.string().optional() })),
   questions: z.array(z.object({ severity: z.string().optional(), text: z.string(), ac: z.string().nullable(), screenshot: z.string().nullable() })),
   publish: z.object({ remote: Remote.optional() }).loose().nullable().optional(),
 });
@@ -44,7 +43,7 @@ export const classify = (t: Ticket): Exclude<Tab, "all"> | "none" => { if (!t.ru
 
 // ---- where things are ----
 // What the cassette asked for (a team, a project, a locale...) as { label, value }: the run knows no names of its own for them.
-export const paramOf = (r: Run, label: string) => r.env.params.find((p) => p.label === label)?.value ?? "";
+const paramOf = (r: Run, label: string) => r.env.params.find((p) => p.label === label)?.value ?? "";
 export const paramsLine = (r: Run) => r.env.params.map((p) => p.value).join(" · ");
 export const journeyName = (r: Run) => r.env.journeyName || r.slug;
 export const held = (r: Run) => !!(r.publish?.remote?.url || r.publish?.remote?.id);
@@ -83,9 +82,9 @@ export const distinct = (tickets: Ticket[], pick: (r: Run) => string | undefined
 
 // ---- the detail page ----
 export const byStart = (a: Run, b: Run) => String(a.startedAt).localeCompare(String(b.startedAt));
-export const freeable = (r: Run) => { const f = localFiles(r), on = (r.publish?.remote as { files?: Record<string, unknown> } | undefined)?.files ?? {}; return f.length > 0 && f.every((n) => on[n]); };
+export const freeable = (r: Run) => { const f = localFiles(r), on = r.publish?.remote?.files ?? {}; return f.length > 0 && f.every((n) => on[n]); };
 // A file held only remotely has the id "r:<file name>" (lib/listing.mjs); its link is in the run's marker.
-export const remoteHref = (r: Run, id: string) => { const u = ((r.publish?.remote as { files?: Record<string, { url?: string }> } | undefined)?.files?.[id.slice(2)]?.url) ?? ""; return /^https:\/\//.test(u) ? u : ""; };
+export const remoteHref = (r: Run, id: string) => { const u = r.publish?.remote?.files?.[id.slice(2)]?.url ?? ""; return /^https:\/\//.test(u) ? u : ""; };
 // A check that passed its own assertion can still sit inside a criterion whose verdict is FAIL or BLOCKED: reviewers hunt for problems, so it is drawn by the verdict.
 export type Shown = "pass" | "fail" | "error" | "question";
 export const shownKind = (m: Run["markers"][number]): Shown => (m.kind === "pass" && m.acStatus === "FAIL" ? "fail" : m.kind === "pass" && m.acStatus === "BLOCKED" ? "error" : (m.kind as Shown));

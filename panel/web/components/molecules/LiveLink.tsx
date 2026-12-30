@@ -15,7 +15,7 @@ export function LiveLink() {
   const phase = STEPS.find((s) => s.id === a.phase)?.label.toLowerCase() ?? a.phase;
   const stale = isStale(a, false);
   return (
-    <Pill short tone={stale ? "mute" : "chip"} live={!stale} to="/running" title={`Run ${a.runId ?? ""} started ${when(a.startedAt)}. Click for details.`}>
+    <Pill tone={stale ? "mute" : "chip"} live={!stale} to="/running" title={`Run ${a.runId ?? ""} started ${when(a.startedAt)}. Click for details.`}>
       <span aria-hidden="true" className={stale ? "size-2 rounded-full bg-mute" : "size-2 animate-pulse rounded-full bg-pass"} /><span className="truncate">{`${stale ? "Left unfinished" : "Running"} ${a.key}${a.journey ? ` · ${a.journey}` : ""} · ${phase} · ${minsSince(a.startedAt)} min`}</span>
     </Pill>
   );
