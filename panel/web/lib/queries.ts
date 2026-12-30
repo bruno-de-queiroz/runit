@@ -20,6 +20,7 @@ export const agentQuery = queryOptions({
   queryKey: ["agent"],
   queryFn: async () => AgentTask.nullable().parse((await api<{ task: unknown }>("/api/agent")).task),
   refetchInterval: (q) => (q.state.data && (q.state.data.state === "running" || !q.state.data.answer) ? 1000 : 5000),
+  refetchIntervalInBackground: true, // a hidden tab must still see the agent stop, or it could never tell the runner (desktop notification)
 });
 
 // Tabs of the dashboard tell each other when a task was started or stopped, so none waits for its next poll.
