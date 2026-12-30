@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { defaults, normalize, readConfig, writeConfig } from "../lib/config.mjs";
 import { dataDir, expand, tilde } from "../lib/home.mjs";
+import { writeAtomic } from "../lib/atomic.mjs";
 process.env.RUNIT_NO_UPDATE_CHECK = "1"; // doctor would otherwise ask git for the latest release
 
 test("the data folder is under the home folder, RUNIT_HOME overrides it", () => {
@@ -83,4 +84,12 @@ test("setup keeps what is saved and adds to it; a bad file gets a plain message"
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /ticketing\.kind/);
   assert.doesNotMatch(bad.stderr, /at .*\.mjs/);
+});
+
+test("a file is written whole: into a new folder, replacing the old text, and no temporary file is left behind", () => {
+  const dir = join(mkdtempSync(join(tmpdir(), "runit-atomic-")), "a", "b"), file = join(dir, "x.json");
+  writeAtomic(file, "one\n");
+  writeAtomic(file, "two\n");
+  assert.equal(readFileSync(file, "utf8"), "two\n");
+  assert.deepEqual(readdirSync(dir), ["x.json"]);
 });

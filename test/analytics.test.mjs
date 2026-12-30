@@ -52,3 +52,11 @@ test("tokens go to the phase that was current when the model answered, each mess
   const [s] = sessionsOf(file, "SC-3");
   assert.equal(s.phases.find((p) => p.phase === "testing").tokens.output, 7);
 });
+
+test("a ticket key with a dot is timed like any other (the same key rule as the rest of runit)", () => {
+  const file = home();
+  setActive({ key: "SC.4", phase: "setup" }, file, min(0));
+  setActive({ key: "SC.4", phase: "testing" }, file, min(2));
+  assert.deepEqual(sessionsOf(file, "SC.4")[0].phases.map((p) => p.phase), ["setup", "testing"]);
+  assert.deepEqual(sessionsOf(file, ".hidden"), []);
+});

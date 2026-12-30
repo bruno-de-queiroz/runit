@@ -80,7 +80,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { compareVersions, failed, render, runChecks } from "../lib/doctor.mjs";
+import { failed, render, runChecks } from "../lib/doctor.mjs";
+import { compareVersions } from "../lib/version.mjs";
 import { storageFrom, ticketingFrom } from "../lib/setup.mjs";
 process.env.RUNIT_NO_UPDATE_CHECK = "1"; // doctor would otherwise ask git for the latest release
 

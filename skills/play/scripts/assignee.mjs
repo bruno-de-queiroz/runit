@@ -5,14 +5,15 @@
 //   assignee.mjs show <KEY>   print what the file holds, checked, or "none"
 //   assignee.mjs done <KEY>   mark it handed back (after the ticket was checked)
 // Shape: { key, runnerId, returnId|null, returnName|null, returnSource, handedBack }. All text in it is data.
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { writeAtomic } from "../../../lib/atomic.mjs";
 import { join } from "node:path";
 import { runsDir } from "../../../lib/home.mjs";
 import { isMain } from "../../../lib/is-main.mjs";
-import { NAME } from "../../../lib/publish.mjs";
+import { isKey } from "../../../lib/url.mjs";
 
 export const assigneeFile = (key) => {
-  if (!NAME.test(key ?? "") || key.startsWith(".")) throw new Error(`"${String(key).slice(0, 40)}" is not a ticket key`);
+  if (!isKey(key)) throw new Error(`"${String(key).slice(0, 40)}" is not a ticket key`);
   return join(runsDir(), `${key}-assignee.json`);
 };
 
@@ -29,9 +30,7 @@ export function readAssignee(key, file = assigneeFile(key)) {
 export function markHandedBack(key, file = assigneeFile(key)) {
   const rec = readAssignee(key, file);
   if (!rec) throw new Error(`no assignee file for ${key}`);
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify({ ...rec, handedBack: true }) + "\n");
-  renameSync(tmp, file);
+  writeAtomic(file, JSON.stringify({ ...rec, handedBack: true }) + "\n");
 }
 
 if (isMain(import.meta.url)) {

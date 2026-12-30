@@ -17,6 +17,7 @@ import { isMain } from "../lib/is-main.mjs";
 import { pluginVersion } from "../lib/version.mjs";
 import { readConfig } from "../lib/config.mjs";
 import { hostAllowed } from "../lib/doctor.mjs";
+import { isKey } from "../lib/url.mjs";
 import claude from "../lib/agent/claude.mjs";
 import { createAgentRunner } from "../lib/agent/runner.mjs";
 import { saveSettings, settingsView } from "../lib/settings.mjs";
@@ -119,10 +120,9 @@ export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal 
     return json(body, status);
   };
   const summary = async (req: Req, _res: Res, url: URL, json: Json) => {
-    const NAME = /^[\w.-]+$/;
     if (req.method === "GET" && url.pathname === "/api/summary") {
       const key = url.searchParams.get("key") ?? "";
-      if (!NAME.test(key)) return json({ error: "bad key" }, 400);
+      if (!isKey(key)) return json({ error: "bad key" }, 400);
       let names: string[] = [];
       try { names = readdirSync(join(localDir, key)).filter((n) => n.endsWith("-summary.md")); } catch { /* no folder, no summaries */ }
       return json({ summaries: names.map((n) => {
@@ -131,7 +131,7 @@ export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal 
       }) }, 200, { "cache-control": "no-store" });
     }
     const m = url.pathname.match(/^\/api\/summary\/([\w.-]+)\/([\w.-]+)$/);
-    if (req.method === "PUT" && m) {
+    if (req.method === "PUT" && m && isKey(m[1]) && isKey(m[2])) {
       // Only this page, on this host, may write; and only into a summary the agent already created.
       if (!ownPage(req)) return json({ error: "forbidden" }, 403);
       const path = join(localDir, m[1], `${m[2]}-summary.md`);

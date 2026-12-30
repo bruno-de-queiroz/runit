@@ -10,9 +10,10 @@
 //   graph.mjs learn <run.json> [--dir <path>]          merge a validated run into the app's graph
 //   graph.mjs show --env <url> [--page <route>] [--dir <path>]
 //   graph.mjs prune --env <url> [--days 90] [--dir <path>]
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { paramsOf } from "../../../lib/runs.mjs";
+import { existsSync, readFileSync, renameSync } from "node:fs";
+import { join } from "node:path";
+import { writeAtomic } from "../../../lib/atomic.mjs";
+import { paramsOf } from "../../../lib/run-file.mjs";
 import { validateRun } from "./validate-run.mjs";
 import { expand, graphDir } from "../../../lib/home.mjs";
 import { isMain } from "../../../lib/is-main.mjs";
@@ -73,11 +74,7 @@ export function loadGraph(dir, app) {
 }
 
 export function saveGraph(dir, graph) {
-  const file = join(expand(dir), `${graph.app}.json`);
-  mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.tmp-${process.pid}`;
-  writeFileSync(tmp, JSON.stringify(graph, null, 2) + "\n");
-  renameSync(tmp, file); // atomic: a crash never leaves a half-written graph
+  writeAtomic(join(expand(dir), `${graph.app}.json`), JSON.stringify(graph, null, 2) + "\n"); // a crash never leaves a half-written graph
 }
 
 // Merges one validated run into the graph. Each node and edge counts once per run.

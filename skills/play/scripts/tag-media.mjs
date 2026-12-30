@@ -16,7 +16,7 @@ import { crc32 } from "node:zlib";
 import { spawnSync } from "node:child_process";
 import { basename, dirname, resolve } from "node:path";
 import { ffmpegBinaries } from "../../../lib/platform.mjs";
-import { paramsOf } from "../../../lib/runs.mjs";
+import { countsOf, paramsOf } from "../../../lib/run-file.mjs";
 import { validateRun, warnRun } from "./validate-run.mjs";
 import { isMain } from "../../../lib/is-main.mjs";
 
@@ -66,7 +66,7 @@ export function buildMarkers(run) {
     startedAt: run.startedAt,
     finishedAt: run.finishedAt ?? null,
     video: run.video ?? null,
-    counts: Object.fromEntries(["PASS", "FAIL", "BLOCKED", "UNVERIFIABLE", "NOT_RUN"].map((s) => [s, (run.acs ?? []).filter((a) => a.status === s).length])),
+    counts: countsOf(run.acs ?? []),
     markers,
   };
 }

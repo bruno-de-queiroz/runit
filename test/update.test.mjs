@@ -3,7 +3,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { GIT_QUIET, latestTag, manifest, newer, readCache, readNotice, updateStatus } from "../lib/update.mjs";
+import { GIT_QUIET, latestTag, readCache, readNotice, updateStatus } from "../lib/update.mjs";
+import { manifest, newer } from "../lib/version.mjs";
 
 const saved = process.env.RUNIT_NO_UPDATE_CHECK;
 delete process.env.RUNIT_NO_UPDATE_CHECK;

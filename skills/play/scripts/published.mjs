@@ -8,14 +8,17 @@ import { mirrorDir } from "../../../lib/home.mjs";
 import { baseName } from "../../../lib/platform.mjs";
 import { hasRemote, readPublish } from "../../../lib/publish.mjs";
 
+// The names of a ticket folder's files ending in `suffix` that were written since the run began (older ones belong to earlier runs).
+function filesSince(dir, suffix, sinceIso) {
+  const since = Date.parse(sinceIso) || 0;
+  let names;
+  try { names = readdirSync(dir); } catch { return []; }
+  return names.filter((f) => { try { return f.endsWith(suffix) && statSync(join(dir, f)).mtimeMs >= since; } catch { return false; } });
+}
 
 export function unrecorded(key, sinceIso, mirror = mirrorDir()) {
-  const dir = join(mirror, key), since = Date.parse(sinceIso) || 0;
-  let files = [];
-  try { files = readdirSync(dir).filter((f) => f.endsWith("-run.json")); } catch { return []; }
-  const out = [];
-  for (const f of files) {
-    if (statSync(join(dir, f)).mtimeMs < since) continue; // an earlier run, not part of this one
+  const dir = join(mirror, key), out = [];
+  for (const f of filesSince(dir, "-run.json", sinceIso)) {
     let run;
     try { run = JSON.parse(readFileSync(join(dir, f), "utf8")); } catch { continue; }
     const runId = run.runId;
@@ -29,10 +32,7 @@ export function unrecorded(key, sinceIso, mirror = mirrorDir()) {
 }
 
 // The summary (<base-run-id>-summary.md) written during this test run exists, as long as the run produced any run file.
-export function draftWritten(key, sinceIso, mirror = mirrorDir()) {
-  const dir = join(mirror, key), since = Date.parse(sinceIso) || 0;
-  try { return readdirSync(dir).some((f) => f.endsWith("-summary.md") && statSync(join(dir, f)).mtimeMs >= since); } catch { return false; }
-}
+export const draftWritten = (key, sinceIso, mirror = mirrorDir()) => filesSince(join(mirror, key), "-summary.md", sinceIso).length > 0;
 
 // The storage choice from the settings; anything unreadable counts as remote, so a missing marker is never waved through by accident.
 export function storageKind() {
@@ -44,8 +44,7 @@ export function storageKind() {
 export function owed(key, sinceIso, mirror = mirrorDir(), kind = storageKind()) {
   const out = [], missing = kind === "local" ? [] : unrecorded(key, sinceIso, mirror);
   if (missing.length) out.push(`These runs have no complete remote marker: ${missing.map((m) => m.runId).join(", ")}. After the upload, run: node scripts/record-publish.mjs ${missing.map((m) => `"${m.file}"`).join(" ")} --provider <name of the storage service> --url <link of the remote <KEY> folder> --id <its id> and, for every uploaded clip and screenshot, --file <file name>=<file id> and --file-url <file name>=<file link>. If the upload really failed or was skipped, say so to the runner and end with: node scripts/active-run.mjs clear --unpublished`);
-  const ranHere = (() => { try { return readdirSync(join(mirror, key)).some((f) => f.endsWith("-run.json") && statSync(join(mirror, key, f)).mtimeMs >= (Date.parse(sinceIso) || 0)); } catch { return false; } })();
-  if (ranHere && !draftWritten(key, sinceIso, mirror)) {
+  if (filesSince(join(mirror, key), "-run.json", sinceIso).length && !draftWritten(key, sinceIso, mirror)) {
     out.push(`The summary is not written. Run: node scripts/summary.mjs <every journey's run.json of this run> --footer "<line from effort.mjs>" (it only writes ~/.runit/tickets/${key}/<base-run-id>-summary.md; nothing is posted). If you must end without it, say so to the runner and end with: node scripts/active-run.mjs clear --unpublished`);
   }
   return out;

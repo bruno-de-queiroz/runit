@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { defaults, normalize } from "../lib/config.mjs";
-import { allowHost, applySettings, saveSettings, settingsView } from "../lib/settings.mjs";
+import { allowHost, applySettings, changeSettings, saveSettings, settingsView } from "../lib/settings.mjs";
 import { acquire } from "../lib/lock.mjs";
 import { runTask } from "../lib/agent/tasks.mjs";
 import claude from "../lib/agent/claude.mjs";
@@ -89,4 +89,15 @@ test("settings: the model and the budgets reach the agent for import, restore an
 
 test("the locale is no longer a setting: a cassette asks for it", () => {
   assert.throws(() => applySettings(defaults(), { locale: "en" }), /unknown setting/);
+});
+
+test("settings: one writer for setup and the page: a refused answer creates nothing, allowed hosts are added once", async () => {
+  const h = home();
+  await assert.rejects(changeSettings({ storage: "ftp://x" }, { addHosts: ["qa.example.com"] }), (e) => e.field === "storage");
+  assert.equal(existsSync(join(h, "config.json")), false, "nothing was written for a wrong answer");
+  await assert.rejects(changeSettings({}, { addHosts: ["*.com"] }), (e) => e.field === "allowedHosts");
+  const { config, made } = await changeSettings({ storage: "local" }, { addHosts: ["qa.example.com", "qa.example.com"] });
+  assert.deepEqual([config.storage, config.allowedHosts], [{ kind: "local" }, ["qa.example.com"]]);
+  assert.ok(made.includes(join(h, "config.json")), "the folders and files it created are reported");
+  assert.deepEqual(JSON.parse(readFileSync(join(h, "config.json"), "utf8")).allowedHosts, ["qa.example.com"]);
 });

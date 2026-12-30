@@ -11,16 +11,17 @@
 //        Everything but key and phase is shown on the dashboard's In progress page, so it is cut to a safe size here.
 //        active-run.mjs clear [--unpublished]   (refused in the publishing phase while a run has no remote marker or the Summary is missing)
 // `set` merges into the current marker for the same ticket and refreshes updatedAt, so call it at every phase change.
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { readFileSync, rmSync } from "node:fs";
 import { activeFile, expand } from "../../../lib/home.mjs";
+import { writeAtomic } from "../../../lib/atomic.mjs";
+import { clean } from "../../../lib/url.mjs";
+import { STATUSES } from "../../../lib/run-file.mjs";
 import { owed } from "./published.mjs";
 import { isMain } from "../../../lib/is-main.mjs";
 import { recordEnd, recordMarker } from "../../../lib/analytics.mjs";
 
 export const PHASES = ["setup", "extract", "testing", "publishing"];
-const STATUSES = ["PASS", "FAIL", "BLOCKED", "UNVERIFIABLE", "NOT_RUN"];
-const text = (v, n = 300) => (typeof v === "string" ? v.replace(/\p{Cc}/gu, " ").trim().slice(0, n) : "");
+const text = (v, n = 300) => clean(v, n);
 // The marker is shown on a page: keep only what that page uses, as short plain strings.
 export function cleanPatch(patch) {
   const out = { ...patch };
@@ -57,10 +58,7 @@ export function setActive(patch, file = activeFile(), now = Date.now()) {
   };
   if (patch.acs && !patch.confirmedAt) delete next.confirmedAt; // a changed list needs a new yes
   next.phase ??= "setup";
-  const path = expand(file);
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path + ".tmp", JSON.stringify(next, null, 2) + "\n");
-  renameSync(path + ".tmp", path);
+  const path = writeAtomic(expand(file), JSON.stringify(next, null, 2) + "\n");
   recordMarker(path, next);
   return { ok: true, active: next };
 }

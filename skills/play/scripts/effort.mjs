@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { ffmpegBinaries } from "../../../lib/platform.mjs";
 import { isMain } from "../../../lib/is-main.mjs";
+import { ownerOf } from "../../../lib/run-file.mjs";
 
 export function newestTranscript(root = join(homedir(), ".claude", "projects")) {
   if (!existsSync(root)) return null;
@@ -171,8 +172,9 @@ if (isMain(import.meta.url)) {
   // Each run.json gets the usage of its own clip (rehearsal and recording): the folder of its flow is named by its runId.
   // A flow folder is <run-id>-<journey-slug>: it goes to the run with the longest id it starts with (ids can be prefixes of each other).
   const into = args.flatMap((a, i) => (a === "--into" ? [args[i + 1]] : [])).map((f) => ({ f, run: JSON.parse(readFileSync(f, "utf8")) }));
+  const ids = into.map((o) => o.run.runId);
   for (const { f, run } of into) {
-    const own = Object.entries(sum.clips).find(([k]) => (k === run.runId || k.startsWith(`${run.runId}-`)) && !into.some((o) => o.run.runId.length > run.runId.length && (k === o.run.runId || k.startsWith(`${o.run.runId}-`))));
+    const own = Object.entries(sum.clips).find(([k]) => ownerOf(k, ids) === run.runId);
     const { model, calls, input, output, cacheWrite, cacheRead } = own?.[1] ?? {};
     if (calls == null) console.log(`${f}: no flow.js call for run ${run.runId} in the window, effort not written`);
     else writeFileSync(f, JSON.stringify({ ...run, effort: { model, calls, input, output, cacheWrite, cacheRead } }, null, 2) + "\n");

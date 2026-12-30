@@ -13,8 +13,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { readConfig } from "../../../lib/config.mjs";
 import { isMain } from "../../../lib/is-main.mjs";
 import { baseName } from "../../../lib/platform.mjs";
+import { STATUSES } from "../../../lib/run-file.mjs";
 
-const STATUSES = ["PASS", "FAIL", "BLOCKED", "UNVERIFIABLE", "NOT_RUN"];
 // The one AC id format: the journey letter, then a number. A journey is one role the ticket is tested as; see references/extract-acs.md.
 // The runit panel joins a ticket's runs by id and groups by the letter, so every agent must write exactly this.
 const AC_ID = /^[A-Z][1-9]\d*$/; // <journey letter><number>: A1, A2, B1, ...

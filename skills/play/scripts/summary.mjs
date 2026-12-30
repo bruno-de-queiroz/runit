@@ -10,7 +10,7 @@ import { isMain } from "../../../lib/is-main.mjs";
 import { tilde } from "../../../lib/home.mjs";
 import { readPublish } from "../../../lib/publish.mjs";
 import { baseName } from "../../../lib/platform.mjs";
-import { paramsOf } from "../../../lib/runs.mjs";
+import { paramsOf } from "../../../lib/run-file.mjs";
 
 const EMOJI = { PASS: "✅", FAIL: "❌", BLOCKED: "🚫", UNVERIFIABLE: "❓", NOT_RUN: "⚪" };
 

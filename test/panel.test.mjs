@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
 import { request as httpRequest } from "node:http";
-import { runsOfFolder, journeyClips, findShot, fillAcs, orderRuns, paramsOf } from "../lib/runs.mjs";
+import { runsOfFolder, journeyClips, findShot, fillAcs, orderRuns } from "../lib/runs.mjs";
+import { paramsOf } from "../lib/run-file.mjs";
 import { loadLocal } from "../lib/listing.mjs";
 import { createPanel } from "../panel/server.ts";
 
