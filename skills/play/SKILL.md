@@ -123,7 +123,7 @@ Read `references/publish.md`. Write the report (`<base-run-id>-report.md` in the
 
 **Do not post anything to the ticket on your own.** The ticket stays untouched unless the runner asks for the summary to be posted (the dashboard's Post button does it, or they ask you in the chat). Then follow "Summary" in `references/publish.md`: post the summary file as it is now (the runner may have edited it), after the second check and their go-ahead. Posting is not recorded.
 
-Then write the **summary** (do not post it) with `node scripts/summary.mjs <every journey's run.json> --footer "<line from effort.mjs>"`. It follows `references/summary-template.md` and saves `~/.runit/tickets/<KEY>/<base-run-id>-summary.md` (`<base-run-id>` is the run id without the journey suffix). Before posting later, replace the local clip paths in Recordings with the storage links. The summary is local only, never uploaded. The runner reads and edits it in runit ("Summary" in the run header); runit never sends it.
+Then write the **summary** (do not post it) with `node scripts/summary.mjs <every journey's run.json> --footer "<line from effort.mjs>"`. It follows `references/summary-template.md` and saves `~/.runit/tickets/<KEY>/<base-run-id>-summary.md` (`<base-run-id>` is the run id without the journey suffix). Recordings link each clip uploaded so far (from its publish marker) and give the local path of any other. The summary is local only, never uploaded. The runner reads and edits it in runit ("Summary" in the run header); runit never sends it.
 
 
 ## 6. Consolidate what was learned in the cassette

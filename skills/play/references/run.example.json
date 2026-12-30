@@ -10,7 +10,7 @@
   "startedAt": "2026-12-07T14:32:00Z",
   "finishedAt": "2026-12-07T14:41:10Z",
   "effort": { "model": "claude-sonnet-5-5", "calls": 61, "input": 520, "output": 14800, "cacheWrite": 120000, "cacheRead": 3100000 },
-  "video": { "path": "20261207-1432-ab12.webm", "link": null },
+  "video": { "path": "20261207-1432-ab12.webm" },
   "acs": [
     {
       "id": "A1",

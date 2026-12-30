@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { defaults, normalize } from "../lib/config.mjs";
-import { applySettings, saveSettings, settingsView } from "../lib/settings.mjs";
+import { allowHost, applySettings, saveSettings, settingsView } from "../lib/settings.mjs";
+import { acquire } from "../lib/lock.mjs";
 import { runTask } from "../lib/agent/tasks.mjs";
 import claude from "../lib/agent/claude.mjs";
 
@@ -54,6 +55,20 @@ test("settings: saved to the settings file in one write, and shown back with def
   const v = settingsView(saved);
   assert.deepEqual([v.ticketing, v.ticketingTool, v.fetchBudget, v.defaults.fetchBudget, v.range], ["https://t.example", "mcp:tix", 3, 1, [0.01, 50]]);
   assert.equal(settingsView(null).model, "haiku");
+});
+
+test("settings: while another command holds the settings lock, a save or an allowed host is refused and writes nothing", async () => {
+  const h = home();
+  await saveSettings({ fetchBudget: "2" });
+  const before = readFileSync(join(h, "config.json"), "utf8");
+  const release = await acquire("config");
+  try {
+    await assert.rejects(saveSettings({ fetchBudget: "3" }, { waitMs: 0 }), /another runit command/);
+    await assert.rejects(allowHost("qa.example.com", { waitMs: 0 }), /another runit command/);
+    assert.equal(readFileSync(join(h, "config.json"), "utf8"), before, "nothing was written without the lock");
+    assert.ok(existsSync(join(h, "state", "config.lock")), "the holder's lock is still there");
+  } finally { release(); }
+  assert.equal(await allowHost("qa.example.com", { waitMs: 0 }), true, "once released, it goes through");
 });
 
 test("settings: the model and the budgets reach the agent for import, restore and posting", async () => {

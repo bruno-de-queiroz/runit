@@ -26,7 +26,7 @@ and, so the next run is faster, these optional fields:
 - `target`: the locator you used for the action (role and name, label, or selector). Never put page content, credentials or ids you typed into it.
 - `quirk`: one short sentence when the control needed a workaround (for example "native checkbox input is hidden offscreen, toggle it with a page script"). Otherwise null.
 
-- `screenshot`: **only when something unexpected happens** (an error, a crash, a FAIL or BLOCKED step, a console or network error, a surprising state). Use `browser_take_screenshot`, named `<run-id>-AC-<n>_step-<m>.png` (a question's: `<run-id>-Q<n>.png`) with the same `<run-id>` as the clip, saved with an absolute `filename` into `~/.runit/tickets/<KEY>/`, and write that file name (no folder) in `screenshot`: files from two runs of one ticket then never share a name. Routine steps get none: the recording and the written assertion are the evidence. Delete any other screenshot taken while working; do not keep or upload them.
+- `screenshot`: **only when something unexpected happens** (an error, a crash, a FAIL or BLOCKED step, a console or network error, a surprising state). Use `browser_take_screenshot`, named `<run-id>-<AC id>_step-<m>.png` (for example `<run-id>-A1_step-1.png`; a question's: `<run-id>-Q<n>.png`) with the same `<run-id>` as the clip, saved with an absolute `filename` into `~/.runit/tickets/<KEY>/`, and write that file name (no folder) in `screenshot`: files from two runs of one ticket then never share a name. Routine steps get none: the recording and the written assertion are the evidence. Delete any other screenshot taken while working; do not keep or upload them.
 - `console` / `network`: only the error or warning entries seen during the step (`browser_console_messages`, `browser_network_requests`). Read them once the page has settled (wait for the network to go idle first). An `ERR_ABORTED` (or "cancelled") request that your own navigation caused, such as a probe or a `goto` that interrupted a request still in flight, is not an app failure: do not record it. Record a network error only if it still happens on a page you did not navigate away from, and say in the step when you discarded an abort.
 - `videoTimestamp`: copy the `at` value of that step from the flow result (Recording, step 6).
 - `assertion`: `{ locator, expected, observed, passed }`. The locator is the role, label or selector you checked. `observed` is what the page actually showed, copied from the snapshot, not paraphrased.
@@ -58,7 +58,7 @@ The cassette for this environment was settled before planning (SKILL.md, Cassett
 - **FAIL**: an assertion failed. Include the failing step with its screenshot.
 - **BLOCKED**: could not reach the state (login redirect, missing data, crash). Include the step and screenshot.
 - **UNVERIFIABLE**: ambiguous or not browser-testable. State why.
-- **NOT_RUN**: `proposed` ACs.
+- **NOT_RUN**: a check you did not run: a `proposed` AC the runner has not confirmed, an AC that does not apply to this journey (say "not applicable" and why) or one that could not be run. The reason goes in the report.
 Retry a failed step once and record both attempts as separate steps.
 
 ## Observations (questions)

@@ -9,6 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { isMain } from "../../../lib/is-main.mjs";
 import { tilde } from "../../../lib/home.mjs";
 import { readPublish } from "../../../lib/publish.mjs";
+import { baseName } from "../../../lib/platform.mjs";
 import { paramsOf } from "../../../lib/runs.mjs";
 
 const EMOJI = { PASS: "✅", FAIL: "❌", BLOCKED: "🚫", UNVERIFIABLE: "❓", NOT_RUN: "⚪" };
@@ -26,7 +27,8 @@ export const sessionOf = (runs) => { const s = new Set(runs.map((x) => x.run.ses
 
 const mins = (ms) => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`; };
 
-// runs: [{ run, dir, remoteUrl? }] in the order the journeys were tested.
+// runs: [{ run, dir, remote? }] in the order the journeys were tested; `remote` is what the run's publish marker records
+// (lib/publish.mjs readPublish): its folder link is the evidence and `files[<clip>].url` links the clip.
 export function buildDraft(runs, { footer } = {}) {
   const first = runs[0].run, key = first.ticket.key;
   const envs = runs.map((x) => ({ ...x.run.env, params: paramsOf(x.run.env) }));
@@ -36,8 +38,11 @@ export function buildDraft(runs, { footer } = {}) {
   const names = envs.map((e, i) => `${e.journeyName ?? e.journey ?? ""}${extra[i] ? ` (${extra[i]})` : ""}`); // the column and the line of each journey
   const teamLines = envs.map((e, i) => `${names[i]}${e.journey ? ` (journey ${e.journey})` : ""}`);
   const when = new Date(first.startedAt).toISOString().slice(0, 16).replace("T", " ") + " UTC";
-  const evidence = runs.map((x) => x.remoteUrl).find(Boolean) ?? `not uploaded, the files are in ${tilde(runs[0].dir)}`;
-  const ticketAcs = first.acs.filter((a) => a.origin !== "proposed").sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+  const evidence = runs.map((x) => x.remote?.url).find(Boolean) ?? `not uploaded, the files are in ${tilde(runs[0].dir)}`;
+  // Every journey's criteria, as the dashboard lists them (lib/runs.mjs fillAcs): a journey may add its own; the newest wording wins.
+  const union = new Map();
+  for (const x of [...runs].reverse()) for (const a of x.run.acs ?? []) if (!union.has(a.id)) union.set(a.id, a);
+  const ticketAcs = [...union.values()].filter((a) => a.origin !== "proposed").sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
   const status = (run, id) => run.acs.find((a) => a.id === id)?.status ?? "NOT_RUN";
   const out = [
     "## runit Summary",
@@ -53,14 +58,16 @@ export function buildDraft(runs, { footer } = {}) {
     ...ticketAcs.map((a) => `| ${a.id} | ${runs.map((x) => EMOJI[status(x.run, a.id)] ?? "⚪").join(" | ")} |`),
     "", "#### Recordings",
     ...runs.map((x, i) => {
-      const clips = x.run.video?.path ? [x.run.video.path] : [];
-      return `- ${names[i]}: ${clips.length ? clips.map((c) => (x.run.video?.link ? `[${c}](${x.run.video.link})` : tilde(join(x.dir, c)))).join(", ") : "no clip recorded"}`;
+      const clip = x.run.video?.path;
+      if (!clip) return `- ${names[i]}: no clip recorded`;
+      const url = x.remote?.files?.[baseName(clip)]?.url; // recorded by record-publish.mjs once the clip is uploaded
+      return url ? `- [${names[i]}](${url})` : `- ${names[i]}: ${tilde(join(x.dir, clip))}`;
     }),
   ];
   const block = (title, wanted) => {
     const lines = [];
     for (const a of ticketAcs) {
-      const per = runs.filter((x) => x.run.acs.find((y) => y.id === a.id)?.status === wanted);
+      const per = runs.filter((x) => (x.run.acs ?? []).find((y) => y.id === a.id)?.status === wanted);
       if (!per.length) continue;
       lines.push(`- ${a.id}`);
       for (const x of per) {
@@ -75,8 +82,10 @@ export function buildDraft(runs, { footer } = {}) {
   out.push(...block("Blockers", "BLOCKED"), ...block("Bugs", "FAIL"));
   const qs = runs.flatMap((x) => x.run.questions ?? []);
   if (qs.length) out.push("", "#### Questions", ...qs.map((q, i) => `- Q${i + 1}: ${q.text}${q.relatedAc ? ` (${q.relatedAc})` : ""}${q.severity === "FYI" ? " [FYI]" : ""}`));
-  const took = mins(Math.max(...runs.map((x) => new Date(x.run.finishedAt))) - Math.min(...runs.map((x) => new Date(x.run.startedAt))));
-  out.push("", "####", footer ?? `This run took ${took} of browser testing; tokens and model not measured (run scripts/effort.mjs and pass --footer to replace this line)`);
+  // finishedAt is optional: without the end of every journey the testing time is not known, so it is not guessed.
+  const ends = runs.map((x) => Date.parse(x.run.finishedAt ?? "")), start = Math.min(...runs.map((x) => Date.parse(x.run.startedAt)));
+  const took = ends.every(Number.isFinite) && Number.isFinite(start) ? `This run took ${mins(Math.max(...ends) - start)} of browser testing` : "The browser testing time was not recorded";
+  out.push("", "####", footer ?? `${took}; tokens and model not measured (run scripts/effort.mjs and pass --footer to replace this line)`);
   return { key, base: sessionOf(runs), text: out.join("\n") + "\n" };
 }
 
@@ -86,7 +95,7 @@ export function writeSummary(files, { footer, out, overwrite = true } = {}) {
   const runs = files.map((f) => {
     const dir = dirname(resolve(f)), run = JSON.parse(readFileSync(f, "utf8"));
     const pf = join(dir, `${run.runId}-publish.json`);
-    return { run, dir, remoteUrl: existsSync(pf) ? readPublish(pf)?.remote?.url : undefined };
+    return { run, dir, remote: existsSync(pf) ? readPublish(pf)?.remote : undefined };
   }).sort((a, b) => String(a.run.startedAt).localeCompare(String(b.run.startedAt)));
   const d = buildDraft(runs, { footer });
   const path = out ?? join(runs[0].dir, `${d.base}-summary.md`);
