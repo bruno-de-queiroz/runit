@@ -5,14 +5,14 @@
 // Usage: node panel/server.ts [--local <dir>] [--port 4173]      (local default: ~/.runit/tickets; binds to 127.0.0.1 only)
 import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { createServer, type IncomingMessage as Req, type Server, type ServerResponse as Res } from "node:http";
+import { createServer, type IncomingMessage as Req, type Server } from "node:http";
 import { dirname, join } from "node:path";
 import { inputsOf, listCassettes, matchCassette } from "../lib/cassette.mjs";
 import { loadLocal } from "../lib/listing.mjs";
 import { activeFile, dashboardFile, expand, mirrorDir, tilde } from "../lib/home.mjs";
 import { sessionsOf } from "../lib/analytics.mjs";
 import { freeEntry, freeRunFiles } from "../lib/mirror.mjs";
-import { clearActive, readActive } from "../skills/play/scripts/active-run.mjs";
+import { clearActive, readActive } from "../lib/active-run.mjs";
 import { isMain } from "../lib/is-main.mjs";
 import { pluginVersion } from "../lib/version.mjs";
 import { readConfig } from "../lib/config.mjs";
@@ -34,8 +34,14 @@ export type PanelOptions = {
 type AgentRunner = { view(): { state?: string } | null; start(type: string, params: object): { ok: true; view: unknown } | { ok: false; status: number; error: string }; cancel(id: string): { ok: true; view: unknown } | { ok: false; status: number; error: string } };
 const makeAgent = createAgentRunner as unknown as (o: Record<string, unknown>) => AgentRunner;
 const say = (e: unknown) => String((e as Error)?.message ?? e).split("\n")[0];
-const ASSET: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
-const TYPES: Record<string, string> = { ".webm": "video/webm", ".png": "image/png" };
+const MIME: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webm": "video/webm", ".png": "image/png" };
+const mimeOf = (name: string) => MIME[name.match(/\.[a-z0-9]+$/i)?.[0].toLowerCase() ?? ""] ?? "application/octet-stream";
+// A request's body as text, or null once it is longer than `max` bytes (the rest is not read).
+const readBody = async (req: Req, max: number) => {
+  const chunks: Buffer[] = []; let n = 0;
+  for await (const c of req) { n += c.length; if (n > max) return null; chunks.push(c); }
+  return Buffer.concat(chunks).toString("utf8");
+};
 const VERSION = pluginVersion(); // read once: a server keeps answering with the version it was started from, even if the plugin folder is replaced
 const LOCAL_HOST = /^(127\.0\.0\.1|localhost)(:\d+)?$/;
 
@@ -69,25 +75,25 @@ export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal 
   const agent = makeAgent({ getConfig: () => config(), getAdapter: (c: unknown) => adapter(c), getListing: () => local, mirror: localDir, ...(runTask ? { run: runTask } : {}) });
   // Settings: anyone on this machine's page may read them (choices only, never a credential); changing them takes the same
   // credentials as starting an agent task, because a budget or a model is a spending decision.
-  const settingsRoute = async (req: Req, _res: Res, json: Json) => {
+  const settingsRoute = async (req: Req, json: Json) => {
     if (req.method === "GET") return json({ settings: settingsView(config()) }, 200, { "cache-control": "no-store" });
     if (req.method !== "PUT") return json({ error: "not found" }, 404);
     if (!agentCaller(req)) return json({ error: "forbidden" }, 403);
-    const chunks: Buffer[] = []; let n = 0;
-    for await (const c of req) { n += c.length; if (n > 10_000) return json({ error: "request too large" }, 413); chunks.push(c); }
+    const text = await readBody(req, 10_000);
+    if (text === null) return json({ error: "request too large" }, 413);
     let patch: unknown;
-    try { patch = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { return json({ error: "bad request" }, 400); }
+    try { patch = JSON.parse(text); } catch { return json({ error: "bad request" }, 400); }
     if (!patch || typeof patch !== "object" || Array.isArray(patch)) return json({ error: "send an object of settings" }, 400);
     try { return json({ settings: settingsView(await save(patch as Record<string, unknown>)) }); } catch (e) { const field = (e as { field?: string }).field; return json({ error: say(e), ...(field ? { field } : {}) }, 400); }
   };
-  const agentRoute = async (req: Req, _res: Res, url: URL, json: Json) => {
+  const agentRoute = async (req: Req, url: URL, json: Json) => {
     if (req.method === "GET" && url.pathname === "/api/agent") return json({ task: agent.view() }, 200, { "cache-control": "no-store" });
     if (!agentCaller(req)) return json({ error: "forbidden" }, 403);
     if (req.method === "POST" && url.pathname === "/api/agent") {
-      const chunks: Buffer[] = []; let n = 0;
-      for await (const c of req) { n += c.length; if (n > 10_000) return json({ error: "request too large" }, 413); chunks.push(c); }
+      const text = await readBody(req, 10_000);
+      if (text === null) return json({ error: "request too large" }, 413);
       let body: { type?: unknown; params?: unknown; confirm?: unknown };
-      try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { return json({ error: "bad request" }, 400); }
+      try { body = JSON.parse(text); } catch { return json({ error: "bad request" }, 400); }
       if (!body || typeof body !== "object" || typeof body.type !== "string" || body.confirm !== true) return json({ error: "send { type, params, confirm: true } after the runner has seen the request" }, 400);
       await readLocal(true);
       const r = agent.start(body.type as string, body.params && typeof body.params === "object" ? body.params : {});
@@ -107,19 +113,13 @@ export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal 
     return json({ error: "not found" }, 404);
   };
   // Which deletes are allowed is decided in lib/mirror.mjs; this only checks the caller and maps the result onto HTTP.
-  const freeLocal = async (req: Req, _res: Res, key: string, runId: string, json: Json, force = false) => {
+  const freeRoute = async (req: Req, json: Json, free: (listing: Listing) => { status: number }) => {
     if (!ownPage(req)) return json({ error: "forbidden" }, 403);
-    const { status, ...body } = freeRunFiles(await readLocal(true), key, runId, { force });
+    const { status, ...body } = free(await readLocal(true));
     if (status === 200) await readLocal(true);
     return json(body, status);
   };
-  const freeEntryOf = async (req: Req, _res: Res, key: string, json: Json, force: boolean) => {
-    if (!ownPage(req)) return json({ error: "forbidden" }, 403);
-    const { status, ...body } = freeEntry(await readLocal(true), localDir, key, { force });
-    if (status === 200) await readLocal(true);
-    return json(body, status);
-  };
-  const summary = async (req: Req, _res: Res, url: URL, json: Json) => {
+  const summary = async (req: Req, url: URL, json: Json) => {
     if (req.method === "GET" && url.pathname === "/api/summary") {
       const key = url.searchParams.get("key") ?? "";
       if (!isKey(key)) return json({ error: "bad key" }, 400);
@@ -136,9 +136,9 @@ export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal 
       if (!ownPage(req)) return json({ error: "forbidden" }, 403);
       const path = join(localDir, m[1], `${m[2]}-summary.md`);
       if (!existsSync(path)) return json({ error: "no such summary; ask the agent to write it first" }, 404);
-      const chunks: Buffer[] = []; let n = 0;
-      for await (const c of req) { n += c.length; if (n > 40_000) return json({ error: "summary too large (at most 20,000 characters, what posting accepts)" }, 413); chunks.push(c); }
-      writeFileSync(path, Buffer.concat(chunks).toString("utf8"));
+      const text = await readBody(req, 40_000);
+      if (text === null) return json({ error: "summary too large (at most 20,000 characters, what posting accepts)" }, 413);
+      writeFileSync(path, text);
       return json({ ok: true, modifiedTime: statSync(path).mtime.toISOString() });
     }
     return json({ error: "not found" }, 404);
@@ -154,7 +154,7 @@ export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal 
       if (req.method === "GET" && (isPage || /^\/(assets\/[\w.-]+|favicon\.svg)$/.test(url.pathname))) {
         const name = isPage ? "index.html" : url.pathname.slice(1), file = new URL(`./dist/${name}`, import.meta.url);
         if (!existsSync(file)) { res.writeHead(503, { "content-type": "text/plain" }); return res.end("the dashboard is not built: run npm run build"); }
-        res.writeHead(200, { "content-type": ASSET[name.match(/\.[a-z]+$/)?.[0] ?? ""] ?? "application/octet-stream", "cache-control": name.startsWith("assets/") ? "max-age=31536000, immutable" : "no-cache" });
+        res.writeHead(200, { "content-type": mimeOf(name), "cache-control": name.startsWith("assets/") ? "max-age=31536000, immutable" : "no-cache" });
         return res.end(readFileSync(file));
       }
       // The brand marks for links, chosen by provider name (generated by scripts/update-marks.mjs).
@@ -172,28 +172,29 @@ export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal 
       // sending anything anywhere is the agent's job, never the dashboard's.
       // How long each test session of a ticket took, as runit measured it (read only).
       if (url.pathname === "/api/analytics") return json({ sessions: sessionsOf(activeFile(), url.searchParams.get("key") ?? "") }, 200, { "cache-control": "no-store" });
-      if (url.pathname === "/api/summary" || url.pathname.startsWith("/api/summary/")) return summary(req, res, url, json);
+      if (url.pathname === "/api/summary" || url.pathname.startsWith("/api/summary/")) return summary(req, url, json);
       // Read only: which cassettes exist and what each asks for (the play form shows them); names, versions and parameters, never their files or where they are.
       if (url.pathname === "/api/cassettes") return json({ cassettes: cassettes().map(cassetteView) }, 200, { "cache-control": "no-store" });
       // Which cassette fits an environment (by its host only, as the run does): one, a tie to choose from, none, or never.
       if (url.pathname === "/api/cassettes/match") {
-        const m = matchCassette(url.searchParams.get("env") ?? "", cassettes() as Parameters<typeof matchCassette>[1], url.searchParams.get("cassette") ?? "");
         const env = url.searchParams.get("env") ?? "";
+        const m = matchCassette(env, cassettes() as Parameters<typeof matchCassette>[1], url.searchParams.get("cassette") ?? "");
         return json({ kind: m.kind, allowed: m.host ? hostAllowed(env, ((config() as { allowedHosts?: string[] } | null)?.allowedHosts) ?? []) : null, cassettes: m.best.map(cassetteView) }, 200, { "cache-control": "no-store" });
       }
-      if (url.pathname === "/api/settings") return settingsRoute(req, res, json);
-      if (url.pathname === "/api/agent" || url.pathname.startsWith("/api/agent/")) return agentRoute(req, res, url, json);
+      if (url.pathname === "/api/settings") return settingsRoute(req, json);
+      if (url.pathname === "/api/agent" || url.pathname.startsWith("/api/agent/")) return agentRoute(req, url, json);
       const entry = url.pathname.match(/^\/api\/local\/([\w.-]+)$/);
-      if (entry && req.method === "DELETE") return freeEntryOf(req, res, entry[1], json, url.searchParams.get("force") === "1");
+      const force = url.searchParams.get("force") === "1";
+      if (entry && req.method === "DELETE") return freeRoute(req, json, (l) => freeEntry(l, localDir, entry[1], { force }));
       const del = url.pathname.match(/^\/api\/local\/([\w.-]+)\/([\w.-]+)$/);
-      if (del && req.method === "DELETE") return freeLocal(req, res, del[1], del[2], json, url.searchParams.get("force") === "1");
+      if (del && req.method === "DELETE") return freeRoute(req, json, (l) => freeRunFiles(l, del[1], del[2], { force }));
       const m = url.pathname.match(/^\/media\/([\w-]+)$/);
       if (m) {
         // Only files seen in the local listing are served, never an arbitrary path.
         const file = (await readLocal(false)).media.get(m[1]) ?? (await readLocal(true)).media.get(m[1]);
         if (!file) { res.writeHead(404); return res.end("unknown file"); }
         const size = statSync(file.path).size;
-        const type = TYPES[file.name.match(/\.[a-z0-9]+$/i)?.[0].toLowerCase() ?? ""] ?? "application/octet-stream";
+        const type = mimeOf(file.name);
         const r = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
         if (r) {
           const start = r[1] === "" ? Math.max(0, size - Number(r[2])) : Number(r[1]);

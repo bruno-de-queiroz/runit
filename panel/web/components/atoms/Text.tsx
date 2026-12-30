@@ -1,4 +1,4 @@
-import type { ElementType, ReactNode } from "react";
+import type { ElementType, HTMLAttributes } from "react";
 import { cx } from "../../lib/cx";
 
 const TONES = {
@@ -8,6 +8,6 @@ const TONES = {
 type TextTone = keyof typeof TONES;
 
 // All running text: one place decides sizes and colours, callers only say what the text is.
-export function Text({ tone = "body", as: As = "p", className, children, ...rest }: { tone?: TextTone; as?: ElementType; className?: string; children?: ReactNode } & Record<string, unknown>) {
+export function Text({ tone = "body", as: As = "p", className, children, ...rest }: { tone?: TextTone; as?: ElementType } & HTMLAttributes<HTMLElement>) {
   return <As className={cx("m-0 break-words", TONES[tone], className)} {...rest}>{children}</As>;
 }

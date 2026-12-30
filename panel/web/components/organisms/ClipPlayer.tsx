@@ -1,7 +1,8 @@
 import { useRef, useState, type ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { useStoredFlag, useStoredSize } from "../../lib/stored";
-import { remoteHref, type Run, type Usage } from "../../lib/runs";
+import { compact, tokensIn } from "../../lib/format";
+import type { Run, Usage } from "../../lib/runs";
 import { Logo } from "../atoms/Logo";
 import { Text } from "../atoms/Text";
 import { Checkbox } from "../atoms/Checkbox";
@@ -9,12 +10,12 @@ import { Grip } from "../molecules/Grip";
 import { FoldButton } from "../atoms/FoldButton";
 import { CheckList } from "../molecules/CheckList";
 import { Timeline } from "../molecules/Timeline";
+import { RemoteLink } from "../molecules/RemoteLink";
 
 const VIDEO = { min: 160 } as const;
 const videoMax = () => Math.round(window.innerHeight * 0.8), videoDef = () => Math.round(window.innerHeight * 0.4);
 
-const k = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
-const usageLine = (u: Usage) => `${u.model ?? "Model unknown"} · ${k(u.input + u.cacheWrite + u.cacheRead + u.output)} tokens (${k(u.input + u.cacheWrite + u.cacheRead)} in, ${k(u.output)} out) · ${u.calls} calls`;
+const usageLine = (u: Usage) => `${u.model ?? "Model unknown"} · ${compact(tokensIn(u) + u.output)} tokens (${compact(tokensIn(u))} in, ${compact(u.output)} out) · ${u.calls} calls`;
 // The recording of the run with its timeline and checks. One clip per run.
 export function ClipPlayer({ run, below }: { run: Run; below?: ReactNode }) {
   const [onlyFailures, setOnlyFailures] = useStoredFlag("runit.onlyFailures", false);
@@ -28,7 +29,7 @@ export function ClipPlayer({ run, below }: { run: Run; below?: ReactNode }) {
 
   if (!run.clips.length) {
     const held = run.remoteClips ?? [];
-    return <Text tone="muted" className="rounded-lg border border-line p-4">{held.length ? <>This run's recording is held remotely and is not on this machine: {held.map((c, i) => <span key={i}>{i > 0 && "; "}{remoteHref(run, `r:${c.name ?? ""}`) ? <a href={remoteHref(run, `r:${c.name ?? ""}`)} target="_blank" rel="noopener">open ↗</a> : "no link recorded"}</span>)}. Restore it to play it here with the checks.</> : "No clip was recorded for this run. The criteria on the right still apply."}</Text>;
+    return <Text tone="muted" className="rounded-lg border border-line p-4">{held.length ? <>This run's recording is held remotely and is not on this machine: {held.map((c, i) => <span key={i}>{i > 0 && "; "}<RemoteLink run={run} id={`r:${c.name ?? ""}`} /></span>)}. Restore it to play it here with the checks.</> : "No clip was recorded for this run. The criteria on the right still apply."}</Text>;
   }
   return (
     <div className="grid gap-3">

@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAgentTask, type TaskRequest } from "../../lib/useAgentTask";
 import { useToast } from "../../lib/toast";
 import { problem } from "../../lib/agentOutcome";
+import { runsQuery } from "../../lib/queries";
 import { Button, LinkButton } from "../atoms/Button";
 import { Input } from "../atoms/Input";
 import { Modal } from "../molecules/Modal";
@@ -21,7 +22,7 @@ export function AgentDialog({ open, onClose, title, description, label, askLink,
   const qc = useQueryClient();
   const toast = useToast();
   const [link, setLink] = useState("");
-  const agent = useAgentTask(open, () => { void qc.invalidateQueries({ queryKey: ["runs"] }); });
+  const agent = useAgentTask(open, () => { void qc.invalidateQueries({ queryKey: runsQuery.queryKey }); });
   const base = request(link.trim());
   const run = (extra: Record<string, unknown> = {}) => { if (base) agent.start.mutate({ ...base, params: { ...base.params, ...extra } }); };
   const t = agent.task, a = t?.answer, running = t?.state === "running" || agent.start.isPending;
@@ -44,7 +45,7 @@ export function AgentDialog({ open, onClose, title, description, label, askLink,
 
   return (
     <Modal open={open} onClose={close} title={title} description={description}
-      actions={!notice || notice.tone !== "wait" ? <Button variant="primary" disabled={!base || running} onClick={() => run()}>{agent.start.isPending ? "Starting…" : label}</Button> : null}>
+      actions={!notice || notice.tone !== "wait" ? <Button variant="primary" disabled={!base || running} onClick={() => run()} busy={agent.start.isPending} busyLabel="Starting…">{label}</Button> : null}>
       {askLink && <Field label="Link"><Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" spellCheck={false} onKeyDown={(e) => { if (e.key === "Enter" && base && !running) run(); }} /></Field>}
       {notice && <Notice tone={notice.tone} title={notice.title} detail={notice.detail} action={notice.action}>{notice.body}</Notice>}
     </Modal>

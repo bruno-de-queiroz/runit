@@ -4,7 +4,7 @@ import { mkdtempSync, existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readActive, setActive, clearActive, cleanPatch, testingGap, MAX_AGE_MS } from "../skills/play/scripts/active-run.mjs";
+import { readActive, setActive, clearActive, cleanPatch, testingGap, MAX_AGE_MS } from "../lib/active-run.mjs";
 process.env.RUNIT_NO_UPDATE_CHECK = "1"; // doctor would otherwise ask git for the latest release
 
 const file = () => join(mkdtempSync(join(tmpdir(), "runit-active-")), "active-run.json");

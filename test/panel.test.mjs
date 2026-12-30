@@ -337,6 +337,25 @@ test("settings endpoint: anyone on this machine's page may read; changing needs 
 });
 const defaultsForTest = () => ({ allowedHosts: [], titlePrefix: "[DRAFT] " });
 
+test("summary and local deletes: only this page writes, an oversized summary is refused, and each delete gets the listing's answer", async () => {
+  const localDir = mkdtempSync(join(tmpdir(), "runit-panel-")), file = join(localDir, "SC-1", "r1-summary.md");
+  mkdirSync(join(localDir, "SC-1")); writeFileSync(file, "old");
+  const srv = createPanel({ localDir, loadLocalRuns: async () => ({ runs: [], media: new Map() }) });
+  srv.listen(0, "127.0.0.1"); await once(srv, "listening");
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const put = (body, h = {}) => fetch(`${base}/api/summary/SC-1/r1`, { method: "PUT", body, headers: { "content-type": "text/markdown", ...h } });
+  try {
+    assert.equal((await put("new", { origin: "http://evil.example" })).status, 403);
+    assert.equal((await put("x".repeat(40_001))).status, 413);
+    assert.equal(readFileSync(file, "utf8"), "old", "nothing is written by a refused call");
+    assert.equal((await put("new")).status, 200); assert.equal(readFileSync(file, "utf8"), "new");
+    assert.equal((await fetch(`${base}/api/summary/SC-1/r2`, { method: "PUT", body: "x" })).status, 404, "only a summary the agent wrote");
+    assert.equal((await fetch(`${base}/api/local/SC-1`, { method: "DELETE", headers: { origin: "http://evil.example" } })).status, 403);
+    assert.equal((await fetch(`${base}/api/local/SC-1`, { method: "DELETE" })).status, 404);
+    assert.equal((await fetch(`${base}/api/local/SC-1/r1`, { method: "DELETE" })).status, 404);
+  } finally { srv.close(); }
+});
+
 test("server: pages are paths (any address without an extension gets the app), files and the api stay exact", async () => {
   const srv = createPanel({ loadLocalRuns: async () => ({ runs: [], media: new Map() }), active: () => null }); srv.listen(0, "127.0.0.1"); await once(srv, "listening");
   const base = `http://127.0.0.1:${srv.address().port}`;

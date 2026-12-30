@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import { agentChanged } from "./queries";
+import { agentChanged, agentQuery } from "./queries";
 import { AgentTask } from "./types";
 
 export type TaskRequest = { type: "import" | "restore" | "summary" | "write-summary" | "play"; params: Record<string, unknown> };
@@ -19,6 +19,6 @@ export function useAgentStop(onStopped?: (id: string) => void) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api(`/api/agent/${id}`, { method: "DELETE" }),
-    onSuccess: (_r, id) => { onStopped?.(id); agentChanged.announce(); void qc.invalidateQueries({ queryKey: ["agent"] }); },
+    onSuccess: (_r, id) => { onStopped?.(id); agentChanged.announce(); void qc.invalidateQueries({ queryKey: agentQuery.queryKey }); },
   });
 }

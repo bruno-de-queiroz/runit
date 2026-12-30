@@ -1,6 +1,6 @@
 import { cx } from "../../lib/cx";
 import { shownKind, type Run } from "../../lib/runs";
-import { KIND_LABEL, KIND_TONE } from "../atoms/Mark";
+import { KIND_LABEL, KIND_TONE } from "../atoms/StatusGlyph";
 
 // The bar under the video: a tick per check (coloured by kind), the playhead, click to seek. Positions are a fraction of the clip's length.
 export function Timeline({ markers, duration, time, now, onSeek }: { markers: Run["markers"]; duration: number; time: number; now: number; onSeek: (seconds: number) => void }) {

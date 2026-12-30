@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api } from "../../lib/api";
+import { summaryQuery, type Summary } from "../../lib/queries";
 import { when } from "../../lib/format";
 import type { Run } from "../../lib/runs";
 import { Button } from "../atoms/Button";
@@ -10,7 +10,6 @@ import { Markdown } from "../molecules/Markdown";
 import { Modal } from "../molecules/Modal";
 import { AgentDialog } from "./AgentDialog";
 
-type Summary = { base: string; text: string; modifiedTime: string };
 type Action = "generate" | "post";
 
 // The summary of this run, as a local markdown file. With none yet, an agent on this machine writes it (Generate). With one, the runner can edit it and
@@ -18,15 +17,15 @@ type Action = "generate" | "post";
 export function SummaryDialog({ open, onClose, ticketKey, inRun }: { open: boolean; onClose: () => void; ticketKey: string; inRun: Run[] }) {
   const qc = useQueryClient();
   const ids = inRun.map((x) => x.runId);
-  const queryKey = ["summary", ticketKey];
-  const { data, error, isPending } = useQuery({ queryKey, enabled: open, queryFn: () => api<{ summaries: Summary[] }>(`/api/summary?key=${encodeURIComponent(ticketKey)}`) });
+  const { queryKey } = summaryQuery(ticketKey);
+  const { data, error, isPending } = useQuery({ ...summaryQuery(ticketKey), enabled: open });
   const found = data?.summaries.filter((d) => ids.some((id) => id === d.base || id.startsWith(`${d.base}-`))).sort((a, b) => b.base.length - a.base.length)[0];
   const [view, setView] = useState("preview"), [text, setText] = useState(""), [action, setAction] = useState<Action | null>(null);
   useEffect(() => { setText(found?.text ?? ""); }, [found?.text]);
   const save = useMutation({
     mutationFn: () => fetch(`/api/summary/${encodeURIComponent(ticketKey)}/${encodeURIComponent(found?.base ?? "")}`, { method: "PUT", headers: { "content-type": "text/markdown" }, body: text })
       .then(async (r) => { if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? String(r.status)); }),
-    onSuccess: () => qc.setQueryData<{ summaries: Summary[] }>(queryKey, (d) => d && { summaries: d.summaries.map((s) => (s.base === found?.base ? { ...s, text } : s)) }),
+    onSuccess: () => qc.setQueryData(queryKey, (d: { summaries: Summary[] } | undefined) => d && { summaries: d.summaries.map((s) => (s.base === found?.base ? { ...s, text } : s)) }),
   });
 
   const saved = found?.text ?? "";
@@ -49,7 +48,7 @@ export function SummaryDialog({ open, onClose, ticketKey, inRun }: { open: boole
           <Tabs label="Summary view" value={view} onChange={setView} items={[{ value: "preview", content: "Preview" }, { value: "code", content: "Markdown" }]} />
           {view === "code"
             ? <textarea aria-label="Summary markdown" value={text} onChange={(e) => { setText(e.target.value); save.reset(); }} className="min-h-72 w-full rounded-lg border border-line bg-bg p-3 font-mono text-xs" />
-            : <div className="max-h-96 overflow-auto">{text.trim() ? <Markdown source={text} /> : <Text tone="muted">Nothing to preview.</Text>}</div>}
+            : <div className="max-h-96 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]">{text.trim() ? <Markdown source={text} /> : <Text tone="muted">Nothing to preview.</Text>}</div>}
         </>}
       </Modal>
       <AgentDialog open={open && action === "generate"} onClose={done} startNow title={`Generate the summary for ${ticketKey}`} label="Generate"

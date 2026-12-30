@@ -1,6 +1,7 @@
 import type { Session } from "../../lib/types";
-import { compact, plural, span, when } from "../../lib/format";
+import { compact, plural, span, tokensIn, when } from "../../lib/format";
 import { Text } from "../atoms/Text";
+import { SegmentBar } from "./SegmentBar";
 
 const LOOK: Record<string, { label: string; bar: string }> = {
   setup: { label: "Setting up", bar: "bg-mute" }, extract: { label: "Reading the ticket", bar: "bg-accent" },
@@ -18,11 +19,9 @@ export function SessionTiming({ s }: { s: Session }) {
       </div>
       {phases.length > 0 && (
         <>
-          <div role="img" aria-label={phases.map((p) => `${LOOK[p.phase]?.label ?? p.phase} ${span(p.ms)}`).join(", ")} className="flex h-2 overflow-hidden rounded-full bg-chip">
-            {phases.map((p, i) => <i key={i} style={{ flex: p.ms }} className={LOOK[p.phase]?.bar ?? "bg-mute"} />)}
-          </div>
+          <SegmentBar parts={phases.map((p, i) => ({ key: String(i), size: p.ms, tone: LOOK[p.phase]?.bar ?? "bg-mute", label: `${LOOK[p.phase]?.label ?? p.phase} ${span(p.ms)}` }))} />
           <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
-            {phases.map((p, i) => <li key={i} className="flex items-center gap-1.5"><i aria-hidden className={`size-2 rounded-full ${LOOK[p.phase]?.bar ?? "bg-mute"}`} /><Text tone="small">{LOOK[p.phase]?.label ?? p.phase} {span(p.ms)}{p.tokens ? ` · ${compact(p.tokens.input + p.tokens.cacheWrite)} in · ${compact(p.tokens.output)} out · ${compact(p.tokens.cacheRead)} cached` : ""}</Text></li>)}
+            {phases.map((p, i) => <li key={i} className="flex items-center gap-1.5"><i aria-hidden className={`size-2 rounded-full ${LOOK[p.phase]?.bar ?? "bg-mute"}`} /><Text tone="small">{LOOK[p.phase]?.label ?? p.phase} {span(p.ms)}{p.tokens ? ` · ${compact(tokensIn(p.tokens))} in (${compact(p.tokens.cacheRead)} cached) · ${compact(p.tokens.output)} out` : ""}</Text></li>)}
           </ul>
         </>
       )}

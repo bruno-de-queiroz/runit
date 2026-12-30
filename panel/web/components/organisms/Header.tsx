@@ -2,9 +2,8 @@ import { Link, useNavigate, useRouterState, useSearch } from "@tanstack/react-ro
 import { Logo } from "../atoms/Logo";
 import { Icon } from "../atoms/Icon";
 import { Input } from "../atoms/Input";
-import { LinkButton } from "../atoms/Button";
 import { useState } from "react";
-import { Button } from "../atoms/Button";
+import { Button, ButtonLink } from "../atoms/Button";
 import { getTheme, nextTheme } from "../../lib/theme";
 import { LiveLink } from "../molecules/LiveLink";
 import { AgentLink } from "./AgentLink";
@@ -28,7 +27,7 @@ export function Header() {
         <AgentLink />
         <LiveLink />
         <Button variant="text" icon onClick={() => setTheme(nextTheme(theme))} aria-label={`Theme: ${theme}. Change it`} title={`Theme: ${theme}`}><Icon name={theme === "light" ? "sun" : theme === "dark" ? "moon" : "auto"} /></Button>
-        <LinkButton variant="text" icon href="/settings" onClick={(e) => { e.preventDefault(); void navigate({ to: "/settings" }); }} aria-label="Settings" title="Settings"><Icon name="settings" /></LinkButton>
+        <ButtonLink variant="text" icon to="/settings" aria-label="Settings" title="Settings"><Icon name="settings" /></ButtonLink>
       </div>
     </header>
   );

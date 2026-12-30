@@ -2,7 +2,7 @@ import { createRootRoute, createRoute, createRouter, Outlet, useRouterState } fr
 import { cx } from "./lib/cx";
 import { Header } from "./components/organisms/Header";
 import { WaveBackdrop } from "./components/atoms/WaveBackdrop";
-import { listSearch } from "./components/organisms/TicketList";
+import { listSearch } from "./lib/runs";
 import { ListPage } from "./pages/ListPage";
 import { RunningPage } from "./pages/RunningPage";
 import { SettingsPage } from "./pages/SettingsPage";

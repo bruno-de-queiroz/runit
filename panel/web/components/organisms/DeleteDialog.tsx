@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { plural } from "../../lib/format";
+import { runsQuery } from "../../lib/queries";
 import { freeable, held, localFiles, type Ticket } from "../../lib/runs";
 import { Button } from "../atoms/Button";
 import { Checkbox } from "../atoms/Checkbox";
@@ -37,14 +38,14 @@ export function DeleteDialog({ open, onClose, tickets, runId, onDone }: { open: 
       setState({ pending: true, status: `Deleting ${i + 1} of ${targets.length}…` });
       try { await api(x.force ? `${x.path}?force=1` : x.path, { method: "DELETE" }); } catch { failed++; }
     }
-    await qc.invalidateQueries({ queryKey: ["runs"] });
+    await qc.invalidateQueries({ queryKey: runsQuery.queryKey });
     if (failed) setState({ pending: false, error: `${failed} could not be deleted.` });
     else { setState({ pending: false }); onClose(); onDone(mode); }
   };
 
   const what = runId ? "this run" : "the picked tickets";
   return (
-    <Modal open={open} onClose={onClose} title={tickets.length === 1 ? `Delete ${tickets[0]?.key ?? ""}` : `Delete ${plural(tickets.length, "ticket")}`} actions={<Button variant="danger" disabled={state.pending || !ack || !(safe || (risk && risky))} onClick={() => void go()}>{state.pending ? "Working…" : "Delete"}</Button>}>
+    <Modal open={open} onClose={onClose} title={tickets.length === 1 ? `Delete ${tickets[0]?.key ?? ""}` : `Delete ${plural(tickets.length, "ticket")}`} actions={<Button variant="danger" disabled={state.pending || !ack || !(safe || (risk && risky))} onClick={() => void go()} busy={state.pending} busyLabel="Working…">Delete</Button>}>
       <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="sr-only">What to delete</legend>
         <Radio name="free-mode" value="local" checked={!entry} onChange={pick} label="Local files only" help="The clips and screenshots. The run files and summaries stay." />
         <Radio name="free-mode" value="entry" checked={entry} onChange={pick} label={runId ? "The ticket's whole local entry" : "The whole local entry"} help="Run files, clips, screenshots, summaries and markers." />

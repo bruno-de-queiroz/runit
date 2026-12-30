@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
-import { baseName, remoteHref, type Run } from "../../lib/runs";
+import { baseName, type Run } from "../../lib/runs";
 import { Icon } from "../atoms/Icon";
 import { Text } from "../atoms/Text";
+import { RemoteLink } from "./RemoteLink";
 
 // The screenshots of a criterion or question: a thumbnail opens it large. One held only remotely says where; one that is gone says so.
 export function Screenshots({ run, names }: { run: Run; names: (string | null | undefined)[] }) {
@@ -16,7 +17,7 @@ export function Screenshots({ run, names }: { run: Run; names: (string | null | 
       <div className="flex flex-wrap gap-2">
         {list.map((n) => {
           const id = run.shots[n], file = baseName(n);
-          if (id?.startsWith("r:")) { const href = remoteHref(run, id); return <Text key={n} tone="small">Screenshot {file} is held remotely: {href ? <a href={href} target="_blank" rel="noopener">open ↗</a> : "no link recorded"}</Text>; }
+          if (id?.startsWith("r:")) return <Text key={n} tone="small">Screenshot {file} is held remotely: <RemoteLink run={run} id={id} /></Text>;
           if (!id) return <Text key={n} tone="small">Screenshot {file} is not on this machine.</Text>;
           return <button key={n} type="button" aria-label={`Open screenshot ${file}`} title={file} onClick={() => setOpen(id)} className="cursor-zoom-in overflow-hidden rounded-lg border border-line bg-bg p-0"><img loading="lazy" src={`/media/${id}`} alt="" className="block h-20 w-32 object-cover" /></button>;
         })}

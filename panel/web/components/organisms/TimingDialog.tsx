@@ -14,7 +14,7 @@ export function TimingDialog({ open, onClose, ticketKey, at }: { open: boolean; 
   return (
     <Modal open={open} onClose={onClose} title="Time and tokens" description={`Where the time and the tokens of ${ticketKey}'s test session went, by phase. Measured by runit while the run happened.`}>
       {error ? <Text tone="error">Could not read the timings.</Text> : isPending ? <Text tone="muted">Loading…</Text>
-        : shown?.length ? <div className="grid max-h-96 gap-2 overflow-auto">{shown.map((s) => <SessionTiming key={s.startedAt} s={s} />)}</div>
+        : shown?.length ? <div className="grid max-h-96 gap-2 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]">{shown.map((s) => <SessionTiming key={s.startedAt} s={s} />)}</div>
         : <Text tone="muted">No timing was kept for this ticket. It is measured while a run happens, so older runs have none.</Text>}
     </Modal>
   );

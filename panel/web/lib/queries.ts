@@ -12,9 +12,12 @@ export const cassetteMatchQuery = (env: string, cassette: string) => queryOption
   queryFn: async () => CassetteMatch.parse(await api(`/api/cassettes/match?env=${encodeURIComponent(env)}${cassette ? `&cassette=${encodeURIComponent(cassette)}` : ""}`)),
 });
 export const settingsQuery = queryOptions({ queryKey: ["settings"], queryFn: async () => Settings.parse((await api<{ settings: unknown }>("/api/settings")).settings) });
+// /api/active, polled once for both of its readers: the run being tested right now, and which runit is answering.
+const ActiveReply = z.object({ active: Active, runit: z.object({ version: z.string(), pid: z.number() }) });
+const activeReply = queryOptions({ queryKey: ["active"], refetchInterval: 5000, queryFn: async () => ActiveReply.parse(await api("/api/active")) });
+export const activeQuery = queryOptions({ ...activeReply, select: (d) => d.active });
 // Which runit is answering: when it is not the one that served this page, the page is out of date (the server was restarted or updated).
-export const serverQuery = queryOptions({ queryKey: ["server"], refetchInterval: 10_000, queryFn: async () => { const d = (await api<{ runit: { version: string; pid: number } }>("/api/active")).runit; return `${d.version} ${d.pid}`; } });
-export const activeQuery = queryOptions({ queryKey: ["active"], refetchInterval: 5000, queryFn: async () => Active.parse((await api<{ active: unknown }>("/api/active")).active) });
+export const serverQuery = queryOptions({ ...activeReply, select: (d) => `${d.runit.version} ${d.runit.pid}` });
 
 // The background agent's one task (the server keeps it): every second while it runs or has no answer yet, every few seconds otherwise, so a tab
 // that was not the one to start, answer or stop a task still sees the new state (the tabs also tell each other at once, see agentChanged).
@@ -45,3 +48,7 @@ export const marksQuery = queryOptions({ queryKey: ["marks"], staleTime: Infinit
 
 export const analyticsQuery = (key: string) => queryOptions({ queryKey: ["analytics", key], queryFn: async () => z.array(Session).parse((await api<{ sessions: unknown }>(`/api/analytics?key=${encodeURIComponent(key)}`)).sessions) });
 export const runsQuery = queryOptions({ queryKey: ["runs"], queryFn: () => loadRuns() });
+
+// The summaries of a ticket (<base-run-id>-summary.md in the local mirror), which the summary window shows and edits.
+export type Summary = { base: string; text: string; modifiedTime: string };
+export const summaryQuery = (key: string) => queryOptions({ queryKey: ["summary", key], queryFn: () => api<{ summaries: Summary[] }>(`/api/summary?key=${encodeURIComponent(key)}`) });

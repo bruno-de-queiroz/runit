@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useAgentStop } from "../../lib/agentActions";
-import { AGENT_SEEN_KEY, agentChanged, agentQuery, agentSeenQuery, agentWatchedQuery, markAgentSeen } from "../../lib/queries";
+import { AGENT_SEEN_KEY, agentChanged, agentQuery, agentSeenQuery, agentWatchedQuery, markAgentSeen, runsQuery } from "../../lib/queries";
 import { useToast } from "../../lib/toast";
 import { Pill } from "../atoms/Pill";
 import { Button } from "../atoms/Button";
@@ -10,7 +10,7 @@ import { Icon } from "../atoms/Icon";
 import { Spinner } from "../atoms/Spinner";
 import { Modal } from "../molecules/Modal";
 import { Notice } from "../molecules/Notice";
-import { problem } from "../../lib/agentOutcome";
+import { isWaiting, problem } from "../../lib/agentOutcome";
 import { askOnFirstGesture, notifyAway } from "../../lib/notify";
 
 const DOING: Record<string, string> = { import: "Importing", restore: "Restoring", summary: "Posting the summary", "write-summary": "Writing the summary", play: "Playing" };
@@ -32,15 +32,15 @@ export function AgentLink() {
   const worked = answer?.status === "done";
   // Another tab saw the outcome (or started a newer task): take its marker and read the task again.
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => { if (e.key === AGENT_SEEN_KEY) { qc.setQueryData(agentSeenQuery.queryKey, e.newValue); void qc.invalidateQueries({ queryKey: ["agent"] }); } };
+    const onStorage = (e: StorageEvent) => { if (e.key === AGENT_SEEN_KEY) { qc.setQueryData(agentSeenQuery.queryKey, e.newValue); void qc.invalidateQueries({ queryKey: agentQuery.queryKey }); } };
     window.addEventListener("storage", onStorage);
-    const unlisten = agentChanged.listen(() => { void qc.invalidateQueries({ queryKey: ["agent"] }); }); // another tab started, answered or stopped a task
+    const unlisten = agentChanged.listen(() => { void qc.invalidateQueries({ queryKey: agentQuery.queryKey }); }); // another tab started, answered or stopped a task
     return () => { window.removeEventListener("storage", onStorage); unlisten(); };
   }, [qc]);
   const was = useRef(false);
-  useEffect(() => { if (was.current && !running) { void qc.invalidateQueries({ queryKey: ["runs"] }); } was.current = running; }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (was.current && !running) { void qc.invalidateQueries({ queryKey: runsQuery.queryKey }); } was.current = running; }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!running) setOpen(false); }, [running]);
-  useEffect(() => { if (t && worked && answer) { toast(answer.message); markAgentSeen(qc, t.id); void qc.invalidateQueries({ queryKey: ["runs"] }); } }, [t?.id, worked]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (t && worked && answer) { toast(answer.message); markAgentSeen(qc, t.id); void qc.invalidateQueries({ queryKey: runsQuery.queryKey }); } }, [t?.id, worked]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ask for permission once a task is under way; tell the runner (when this tab is not in front) each time it needs them or ends.
   useEffect(() => askOnFirstGesture(), []);
   const ran = useRef(new Set<string>()); // only a task this page saw running is told about: one finished before the page opened was reported already
@@ -57,7 +57,7 @@ export function AgentLink() {
   // A play run has its own page (its steps, its questions): the pill goes there instead of opening a small window.
   const playPage = t.type === "play" && t.key ? { to: "/$key/play" as const, params: { key: t.key } } : null;
   if (running && playPage) return <Pill tone="accent" live {...playPage} title="A play run is in progress. Click to follow it."><Spinner /><span className="truncate">{doing}…</span></Pill>;
-  if (playPage && answer && (answer.status === "needs_input" || answer.status === "needs_login")) return <Pill tone="warn" live {...playPage} title="The play run is waiting for you. Click to answer."><Icon name="alert" className="size-4 flex-none text-warn" /><span className="truncate">{doing}: {answer.status === "needs_login" ? "needs a login" : "needs your input"}</span></Pill>;
+  if (playPage && answer && isWaiting(t)) return <Pill tone="warn" live {...playPage} title="The play run is waiting for you. Click to answer."><Icon name="alert" className="size-4 flex-none text-warn" /><span className="truncate">{doing}: {answer.status === "needs_login" ? "needs a login" : "needs your input"}</span></Pill>;
   if (running) return (
     <>
       <Pill tone="accent" live title="The background agent is working. Click to see its progress." onClick={() => setOpen(true)}>

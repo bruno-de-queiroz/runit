@@ -4,16 +4,19 @@ import { z } from "zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAgentStart, useAgentStop } from "../lib/agentActions";
 import { activeQuery, agentQuery, agentWatchedQuery, markAgentSeen, runsQuery, settingsQuery } from "../lib/queries";
-import { read, write } from "../lib/stored";
+import { usePlayDismissed } from "../lib/stored";
 import { STEPS, type AgentTask } from "../lib/types";
-import { Badge } from "../components/atoms/Badge";
+import { isStale, stepAt } from "../lib/active";
+import { isWaiting } from "../lib/agentOutcome";
 import { Button } from "../components/atoms/Button";
 import { Logo } from "../components/atoms/Logo";
+import { PageColumn } from "../components/atoms/PageColumn";
 import { Text } from "../components/atoms/Text";
 import { CriteriaDecision } from "../components/molecules/CriteriaDecision";
 import { Notice } from "../components/molecules/Notice";
 import { Questions } from "../components/molecules/Questions";
-import { isStale, StaleRunNotice } from "../components/organisms/StaleRunNotice";
+import { Results } from "../components/molecules/Results";
+import { StaleRunNotice } from "../components/organisms/StaleRunNotice";
 import { MessageBox } from "../components/molecules/MessageBox";
 import { PlayInputs, type PlayBase } from "../components/organisms/PlayInputs";
 import { RunProgress } from "../components/organisms/RunProgress";
@@ -40,11 +43,9 @@ export function PlayPage() {
   const start = useAgentStart();
   const stop = useAgentStop();
   // A finished run stays here until the runner says "again" (kept in this browser, so a refresh shows the result again).
-  const [dismissed, setDismissed] = useState(() => read("runit.playDismissed"));
+  const [dismissed, setDismissed] = usePlayDismissed();
   const mine: AgentTask | null = t?.type === "play" && (!routeKey || t.key === routeKey) && t.id !== dismissed ? t : null;
-  // Another tab said "again" for a run: this one lets it go too.
-  useEffect(() => { const on = (e: StorageEvent) => { if (e.key === "runit.playDismissed") setDismissed(e.newValue); }; window.addEventListener("storage", on); return () => window.removeEventListener("storage", on); }, []);
-  const again = (id: string) => { write("runit.playDismissed", id); setDismissed(id); stop.reset(); start.reset(); };
+  const again = (id: string) => { setDismissed(id); stop.reset(); start.reset(); };
   const answer = mine?.state === "finished" ? mine.answer : null;
   // This page is showing the task: the header leaves it to us, and what was shown (a result, a failure) is not reported again. A question is not an outcome: it stays pending.
   useEffect(() => { if (!mine) return; qc.setQueryData(agentWatchedQuery.queryKey, mine.id); return () => { qc.setQueryData(agentWatchedQuery.queryKey, null); }; }, [mine?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -73,14 +74,14 @@ export function PlayPage() {
   // Abandon a run that is waiting for the runner: a fresh run with the same inputs (the server clears this ticket's old marker).
   const over = () => { if (!mine) return; again(mine.id); if (base) go(base, { restart: true }); };
   const running = mine?.state === "running";
-  const phaseAt = a ? STEPS.findIndex((s) => s.id === a.phase) : -1;
-  const questionAt = answer?.status === "needs_input" && answer.step ? STEPS.findIndex((s) => s.id === answer.step) : -1;
+  const phaseAt = stepAt(a?.phase);
+  const questionAt = answer?.status === "needs_input" ? stepAt(answer.step) : -1;
   const at = answer?.status === "done" ? STEPS.length : questionAt >= 0 ? questionAt : phaseAt >= 0 ? phaseAt : running ? 0 : -1;
   const checkpoint = answer?.status === "needs_input" ? answer.questions?.find((q) => q.id === "run-criteria") : undefined;
   const known = (k: string) => !!runs?.keys.some((x) => x.key === k);
   const error = start.error?.message ?? stop.error?.message;
 
-  const waiting = answer?.status === "needs_input" || answer?.status === "needs_login";
+  const waiting = isWaiting(mine);
   const startOver = waiting ? <Button variant="text" disabled={start.isPending} onClick={over}>Start over</Button> : null;
   const picking = !!(checkpoint && a?.acs?.length);
   const toggle = (id: string, on: boolean) => setOff((o) => { const n = new Set(o); if (on) n.delete(id); else n.add(id); return n; });
@@ -94,7 +95,7 @@ export function PlayPage() {
       {answer.played?.runs.map((r) => (
         <div key={r.runId} className="flex flex-wrap items-center gap-3">
           <Link to="/$key/$run" params={{ key: answer.played?.key ?? "", run: r.runId }} className="font-mono">{r.runId}</Link>{r.journey && <Text tone="muted">{r.journey}</Text>}
-          {(["PASS", "FAIL", "BLOCKED", "UNVERIFIABLE", "NOT_RUN"] as const).filter((s) => r.counts[s]).map((s) => <Badge key={s} status={s} count={r.counts[s]} />)}
+          <Results counts={r.counts} />
         </div>
       ))}
     </div>
@@ -113,20 +114,20 @@ export function PlayPage() {
   else if (mine && answer) panel = <Notice tone="bad" title="The run stopped" detail={answer.message} action={<Button onClick={() => again(mine.id)}>Start again</Button>} />;
 
   if (!mine) return (
-    <div className="mx-auto grid max-w-3xl gap-5 py-6">
+    <PageColumn>
       <Logo size={96} />
       <Text as="h2" tone="title">Play{key ? ` ${key}` : ""}</Text>
       <Text tone="muted">Start a dry run of the play skill from here. The agent reads the ticket, lists the acceptance criteria for you to confirm, then tests each journey in a browser.</Text>
       {error && <Notice tone="bad" title="Could not do that" detail={error} />}
       {stale && a && <StaleRunNotice a={a} />}
       <PlayInputs key={key ?? "new"} ticketKey={routeKey} settings={settings} busy={start.isPending} cassette={cassette} onCassette={pickCassette} onStart={begin} />
-    </div>
+    </PageColumn>
   );
   return (
-    <div className="mx-auto grid max-w-3xl gap-5 py-6">
+    <PageColumn>
       <Text as="h2" tone="title">Play{key ? ` ${key}` : ""}</Text>
       {error && <Notice tone="bad" title="Could not do that" detail={error} />}
       <RunProgress at={at} a={a?.key === key || !key ? a : null} known={known} steps={DRY_STEPS} pick={picking ? { off, onToggle: toggle, disabled: start.isPending } : undefined}>{panel}</RunProgress>
-    </div>
+    </PageColumn>
   );
 }

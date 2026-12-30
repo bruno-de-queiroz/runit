@@ -7,7 +7,7 @@ export function Modal({ open, onClose, title, description, children, actions }: 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogBackdrop className="fixed inset-0 z-40 bg-black/50" />
-      <DialogContent className="fixed top-1/2 left-1/2 z-50 grid max-h-[90vh] w-[min(40rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 gap-3 overflow-auto rounded-2xl border border-line bg-surface p-6 shadow-xl">
+      <DialogContent className="fixed top-1/2 left-1/2 z-50 grid max-h-[90vh] w-[min(40rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 gap-3 overflow-x-hidden overflow-y-auto rounded-2xl [scrollbar-gutter:stable] border border-line bg-surface p-6 shadow-xl">
         <DialogTitle className="m-0 text-base font-medium">{title}</DialogTitle>
         {description && <DialogDescription className="m-0 text-mute">{description}</DialogDescription>}
         {children}

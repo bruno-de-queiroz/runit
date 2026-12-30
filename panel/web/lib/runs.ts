@@ -36,7 +36,6 @@ export type Counts = Partial<Record<Status, number>>;
 export const sum = (runs: Run[]): Counts => runs.reduce<Counts>((a, r) => { for (const [s, n] of Object.entries(r.counts) as [Status, number][]) a[s] = (a[s] ?? 0) + n; return a; }, {});
 export const worst = (c: Counts): Status => ORDER.find((s) => c[s]) ?? "NOT_RUN";
 export const current = (t: Ticket) => t.runs.filter((r) => r.current);
-export type Tab = "all" | "fail" | "unverified" | "pass";
 export const TABS: [Tab, string][] = [["all", "All"], ["fail", "Failing"], ["unverified", "Not fully verified"], ["pass", "Passing"]];
 // Criteria not run do not count against a ticket that has passes and no failures.
 export const classify = (t: Ticket): Exclude<Tab, "all"> | "none" => { if (!t.runs.length) return "none"; const c = sum(current(t)); return c.FAIL ? "fail" : c.BLOCKED || c.UNVERIFIABLE || !c.PASS ? "unverified" : "pass"; };
@@ -55,14 +54,23 @@ export const runsOf = (t: Ticket) => [...Map.groupBy(t.runs, (x) => x.group).val
 export const lastRun = (t: Ticket) => t.runs.map((r) => r.startedAt).filter(Boolean).sort().at(-1) ?? "";
 
 // ---- list: filter, search, sort (the state is in the URL) ----
-export type Filters = { journey?: string; env?: string; cassette?: string; q?: string; p?: Record<string, string> };
+// The list's whole state is the URL: /?tab=fail&journey=x&p={"Team":"y"}&q=abc&sort=ticket&dir=asc. Defaults are left out. `p` holds the filters on what a cassette asked for, by label.
+export const listSearch = z.object({
+  tab: z.enum(["all", "fail", "unverified", "pass"]).optional(), journey: z.string().optional(), cassette: z.string().optional(), env: z.string().optional(), q: z.string().optional(), p: z.record(z.string(), z.string()).optional(),
+  sort: z.enum(["ticket", "last"]).optional(), dir: z.enum(["asc", "desc"]).optional(),
+});
+export type ListSearch = z.infer<typeof listSearch>;
+export type Tab = NonNullable<ListSearch["tab"]>;
+export type Filters = Pick<ListSearch, "journey" | "env" | "cassette" | "q" | "p">;
+export type Sort = { sort: NonNullable<ListSearch["sort"]>; dir: NonNullable<ListSearch["dir"]> };
 export function matching(tickets: Ticket[], f: Filters): Ticket[] {
   const q = (f.q ?? "").toLowerCase(), wanted = Object.entries(f.p ?? {}), narrowed = !!(f.journey || f.env || f.cassette || wanted.length);
   return tickets.map((t) => ({ ...t, runs: t.runs.filter((r) => (!f.journey || r.env.journeyName === f.journey) && (!f.env || r.env.host === f.env) && (!f.cassette || r.env.cassette === f.cassette) && wanted.every(([label, value]) => paramOf(r, label) === value)) }))
     .filter((t) => (t.runs.length || !narrowed) && (!q || [t.key, ...t.runs.flatMap((r) => [r.ticket?.title, r.env.journeyName, r.env.cassette, ...r.env.params.map((p) => p.value), r.env.host, r.runner])].join(" ").toLowerCase().includes(q)));
 }
-export type Sort = { sort: "ticket" | "last"; dir: "asc" | "desc" };
 export const DEFAULT_DIR = { ticket: "asc", last: "desc" } as const;
+// The order the URL asks for, with the defaults filled in: newest run first.
+export const sortOf = (s: ListSearch): Sort => { const sort = s.sort ?? "last"; return { sort, dir: s.dir ?? DEFAULT_DIR[sort] }; };
 export function sorted(ts: Ticket[], { sort, dir }: Sort): Ticket[] {
   const sign = dir === "asc" ? 1 : -1;
   return [...ts].sort((a, b) => {

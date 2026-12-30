@@ -26,7 +26,7 @@ export function Markdown({ source }: { source: string }) {
       while (i < lines.length && (lines[i] ?? "").trim().startsWith("|")) rows.push(lines[i++] ?? "");
       i--;
       const body = rows.filter((r) => !/^[\s|:-]+$/.test(r)), head = cells(body[0] ?? "");
-      out.push(<table key={i} className="w-full border-collapse text-left"><thead><tr>{head.map((c, j) => <th key={j} className="border-b border-line p-1.5">{inline(c)}</th>)}</tr></thead><tbody>{body.slice(1).map((r, j) => <tr key={j}>{cells(r).map((c, k) => <td key={k} className="border-b border-line p-1.5 align-top">{inline(c)}</td>)}</tr>)}</tbody></table>);
+      out.push(<table key={i} className="w-full border-collapse text-left"><thead><tr>{head.map((c, j) => <th key={j} className="border-b border-line p-1.5 wrap-anywhere">{inline(c)}</th>)}</tr></thead><tbody>{body.slice(1).map((r, j) => <tr key={j}>{cells(r).map((c, k) => <td key={k} className="border-b border-line p-1.5 align-top wrap-anywhere">{inline(c)}</td>)}</tr>)}</tbody></table>);
       continue;
     }
     if (/^\s*- /.test(l)) {

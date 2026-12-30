@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { when } from "../../lib/format";
 import { journeyName, journeyOf, paramsLine, worst, type Run } from "../../lib/runs";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
-import { Mark } from "../atoms/Mark";
 import { StatusGlyph } from "../atoms/StatusGlyph";
 import { Text } from "../atoms/Text";
 import { Criterion } from "../molecules/Criterion";
@@ -58,7 +57,7 @@ export function CriteriaPanel({ run, inRun, earlier, onOpen }: { run: Run; inRun
       )}
       <Section title="Questions" count={run.questions.length || undefined}>
         {run.questions.length ? run.questions.map((q, i) => (
-          <div key={i} className="grid grid-cols-[16px_minmax(0,1fr)] gap-2"><span className="mt-0.5"><Mark kind={q.severity === "blocker" ? "fail" : q.severity === "likely-bug" ? "error" : "question"} /></span>
+          <div key={i} className="grid grid-cols-[16px_minmax(0,1fr)] gap-2"><span className="mt-0.5"><StatusGlyph status={q.severity === "blocker" ? "fail" : q.severity === "likely-bug" ? "error" : "question"} /></span>
             <div className="grid gap-1.5"><Text tone="small">{SEVERITY[q.severity ?? ""] ?? q.severity}{q.ac ? ` · ${q.ac}` : ""}</Text><Text>{q.text}</Text><Screenshots run={run} names={[q.screenshot]} /></div></div>
         )) : <Text tone="muted">The agent raised no open questions for this run.</Text>}
       </Section>

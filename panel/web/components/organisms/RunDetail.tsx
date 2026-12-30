@@ -1,15 +1,16 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { plural, when } from "../../lib/format";
-import { byStart, journeyName, remoteOf, runsOf, sum, type Ticket } from "../../lib/runs";
+import { byStart, journeyName, ORDER, remoteOf, runsOf, sum, type Ticket } from "../../lib/runs";
 import { Button } from "../atoms/Button";
 import { Select } from "../atoms/Select";
 import { Text } from "../atoms/Text";
+import { LABEL, TONE } from "../atoms/StatusGlyph";
 import { EmptyState } from "../molecules/EmptyState";
 import { Facts } from "../molecules/Facts";
 import { JourneyTabs, TakeSelect } from "../molecules/JourneyTabs";
 import { LinkIcons } from "../molecules/LinkIcons";
-import { ProgressBar } from "../molecules/ProgressBar";
+import { SegmentBar } from "../molecules/SegmentBar";
 import { PublishState } from "../molecules/PublishState";
 import { Results } from "../molecules/Results";
 import { ClipPlayer } from "./ClipPlayer";
@@ -56,7 +57,7 @@ export function RunDetail({ ticket, runId, local }: { ticket: Ticket; runId?: st
       </div>
       <SideRail label="Criteria and questions" top={<TakeSelect runs={inRun} run={run} onPick={go} />} main={
         <div className="grid gap-5 px-6 pb-6">
-          <ClipPlayer key={run.id} run={run} below={<div className="flex items-center gap-3"><ProgressBar counts={run.counts} /><Results counts={sum([run])} /></div>} />
+          <ClipPlayer key={run.id} run={run} below={<div className="flex items-center gap-3"><SegmentBar className="min-w-24 flex-1" parts={ORDER.filter((s) => run.counts[s]).map((s) => ({ key: s, size: run.counts[s] ?? 0, tone: TONE[s], label: `${run.counts[s]} ${LABEL[s]}` }))} /><Results counts={sum([run])} /></div>} />
           <div className="-mt-5 border-t border-line pt-5"><Facts items={[["Journey", run.env.journeyName], ...run.env.params.map((p) => [p.label, p.value] as [string, ReactNode]), ["Environment", run.env.host], ["Mode", run.mode], ["Runner", run.runner], ["Started", when(run.startedAt)], ["Run id", <span key="r" className="font-mono">{run.runId}</span>], ...(local ? [] : [["Local folder", <span key="l" className="font-mono">{ticket.localPath}</span>] as [string, ReactNode]])]} /></div>
         </div>
       }>

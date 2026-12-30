@@ -27,3 +27,13 @@ export function useStoredWidths(key: string) {
   const set = useCallback((id: string, n: number | null) => setWidths((w) => { const { [id]: _drop, ...rest } = w; const next = n === null ? rest : { ...rest, [id]: Math.round(n) }; write(key, Object.keys(next).length ? JSON.stringify(next) : null); return next; }), [key]);
   return [widths, set] as const;
 }
+
+// A text remembered in this browser and shared by its tabs: a change in one tab reaches the others (the storage event).
+export function useStoredText(key: string) {
+  const [value, setValue] = useState(() => read(key));
+  useEffect(() => { const on = (e: StorageEvent) => { if (e.key === key) setValue(e.newValue); }; window.addEventListener("storage", on); return () => window.removeEventListener("storage", on); }, [key]);
+  const set = useCallback((v: string | null) => { write(key, v); setValue(v); }, [key]);
+  return [value, set] as const;
+}
+// The play task the runner said "again" to: its result stops taking the page (a refresh, or another tab, keeps it so).
+export const usePlayDismissed = () => useStoredText("runit.playDismissed");

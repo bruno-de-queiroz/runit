@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { recordTurn, sessionsOf, tokensByPhase } from "../lib/analytics.mjs";
-import { clearActive, setActive } from "../skills/play/scripts/active-run.mjs";
+import { clearActive, setActive } from "../lib/active-run.mjs";
 
 const T0 = Date.parse("2026-12-28T10:00:00Z"), min = (n) => T0 + n * 60_000;
 const home = () => join(mkdtempSync(join(tmpdir(), "runit-analytics-")), "active-run.json");
