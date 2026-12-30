@@ -9,7 +9,8 @@ import { createServer, type IncomingMessage as Req, type Server, type ServerResp
 import { dirname, join } from "node:path";
 import { inputsOf, listCassettes, matchCassette } from "../lib/cassette.mjs";
 import { loadLocal } from "../lib/listing.mjs";
-import { dashboardFile, expand, mirrorDir, tilde } from "../lib/home.mjs";
+import { activeFile, dashboardFile, expand, mirrorDir, tilde } from "../lib/home.mjs";
+import { sessionsOf } from "../lib/analytics.mjs";
 import { freeEntry, freeRunFiles } from "../lib/mirror.mjs";
 import { clearActive, readActive } from "../skills/play/scripts/active-run.mjs";
 import { isMain } from "../lib/is-main.mjs";
@@ -170,6 +171,8 @@ export function createPanel({ localDir = mirrorDir(), loadLocalRuns = loadLocal 
       }
       // The summarys (<base-run-id>-summary.md in the local mirror). runit only reads and edits these local files;
       // sending anything anywhere is the agent's job, never the dashboard's.
+      // How long each test session of a ticket took, as runit measured it (read only).
+      if (url.pathname === "/api/analytics") return json({ sessions: sessionsOf(activeFile(), url.searchParams.get("key") ?? "") }, 200, { "cache-control": "no-store" });
       if (url.pathname === "/api/summary" || url.pathname.startsWith("/api/summary/")) return summary(req, res, url, json);
       // Read only: which cassettes exist and what each asks for (the play form shows them); names, origin, host patterns and parameters, never their files or where they are.
       if (url.pathname === "/api/cassettes") return json({ cassettes: cassettes().map(cassetteView) }, 200, { "cache-control": "no-store" });

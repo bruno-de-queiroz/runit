@@ -16,6 +16,7 @@ import { dirname } from "node:path";
 import { activeFile, expand } from "../../../lib/home.mjs";
 import { owed } from "./published.mjs";
 import { isMain } from "../../../lib/is-main.mjs";
+import { recordEnd, recordMarker } from "../../../lib/analytics.mjs";
 
 export const PHASES = ["setup", "extract", "testing", "publishing"];
 const STATUSES = ["PASS", "FAIL", "BLOCKED", "UNVERIFIABLE", "NOT_RUN"];
@@ -60,6 +61,7 @@ export function setActive(patch, file = activeFile(), now = Date.now()) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path + ".tmp", JSON.stringify(next, null, 2) + "\n");
   renameSync(path + ".tmp", path);
+  recordMarker(path, next);
   return { ok: true, active: next };
 }
 
@@ -72,7 +74,11 @@ export function testingGap(patch, file = activeFile(), now = Date.now()) {
   return missing.length ? `before testing, record the run's details with set: ${missing.join(" and ")}` : null;
 }
 
-export const clearActive = (file = activeFile()) => rmSync(expand(file), { force: true });
+export function clearActive(file = activeFile()) {
+  const path = expand(file);
+  try { recordEnd(path, JSON.parse(readFileSync(path, "utf8"))); } catch { /* no marker, nothing to close */ }
+  rmSync(path, { force: true });
+}
 
 if (isMain(import.meta.url)) {
   const [cmd, ...rest] = process.argv.slice(2);

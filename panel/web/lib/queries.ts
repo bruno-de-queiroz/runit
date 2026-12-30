@@ -1,6 +1,7 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import { Active, AgentTask, CassetteMatch, Cassettes, Settings } from "./types";
+import { z } from "zod";
+import { Active, AgentTask, CassetteMatch, Cassettes, Session, Settings } from "./types";
 
 export const cassettesQuery = queryOptions({ queryKey: ["cassettes"], queryFn: async () => Cassettes.parse(await api("/api/cassettes")).cassettes, staleTime: 60_000 });
 // The cassette that fits an environment (or the one the runner chose): what the play form asks for beyond the ticket, the environment and the journeys.
@@ -41,4 +42,5 @@ export type Marks = { aliases: Record<string, string>; icons: Record<string, { b
 export const marksQuery = queryOptions({ queryKey: ["marks"], staleTime: Infinity, queryFn: async (): Promise<Marks> => (await fetch("/marks.json")).json() });
 
 import { loadRuns } from "./runs";
+export const analyticsQuery = (key: string) => queryOptions({ queryKey: ["analytics", key], queryFn: async () => z.array(Session).parse((await api<{ sessions: unknown }>(`/api/analytics?key=${encodeURIComponent(key)}`)).sessions) });
 export const runsQuery = queryOptions({ queryKey: ["runs"], queryFn: () => loadRuns() });

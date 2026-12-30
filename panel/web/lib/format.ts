@@ -2,4 +2,6 @@ export const when = (iso: string | null | undefined, o: Intl.DateTimeFormatOptio
   const d = new Date(iso ?? ""); return Number.isNaN(+d) ? "" : d.toLocaleString([], o);
 };
 export const minsSince = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
+// "45 s", "3 min", "1 h 05 min": a length of time for people.
+export const span = (ms: number) => { const s = Math.round(ms / 1000); if (s < 60) return `${s} s`; const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`; };
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

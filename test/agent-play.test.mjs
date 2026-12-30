@@ -190,3 +190,15 @@ test("the sign-in turn keeps the browser open, nudges once if the agent gives up
   const first = await run("play", { ...good }, { ...o, execute: async (r) => { asks.push(r.prompt); return { status: "needs_login", message: "x" }; } });
   assert.equal(first.status, "needs_login"); assert.match(asks.at(-1), /end the turn at once with status "needs_login"/);
 });
+
+test("each dashboard turn is timed against the run's marker, with how it ended and what it cost", async () => {
+  const before = process.env.RUNIT_HOME, home = mkdtempSync(join(tmpdir(), "runit-timing-"));
+  process.env.RUNIT_HOME = home;
+  try {
+    const started = new Date(Date.now() - 60_000).toISOString();
+    await run("play", { ...good, session: SESSION }, { config, adapter, mirror: mirrorWith(), active: () => ({ key: KEY, phase: "testing", startedAt: started }), execute: async () => ({ status: "needs_input", message: "q", questions: [{ id: "a", text: "q" }], costUsd: 0.4 }) });
+    const { sessionsOf } = await import("../lib/analytics.mjs"), { activeFile } = await import("../lib/home.mjs");
+    const [s] = sessionsOf(activeFile(), KEY);
+    assert.equal(s.turns, 1); assert.equal(s.costUsd, 0.4);
+  } finally { if (before === undefined) delete process.env.RUNIT_HOME; else process.env.RUNIT_HOME = before; }
+});

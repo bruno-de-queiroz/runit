@@ -53,3 +53,10 @@ export type CassetteInfo = z.infer<typeof Cassette>;
 // Which cassette fits an environment: one, a tie to choose from, none, never (the host must not be tested), or a name that is unknown / not valid.
 export const CassetteMatch = z.object({ kind: z.enum(["one", "tie", "none", "never", "unknown", "invalid"]), allowed: z.boolean().nullable().optional(), cassettes: z.array(Cassette) });
 export type CassetteMatch = z.infer<typeof CassetteMatch>;
+
+// How long a test session took (lib/analytics.mjs): total, per phase, the agent's work, the wait for the runner.
+export const Session = z.object({
+  key: z.string(), startedAt: z.string(), endedAt: z.string().optional(), open: z.boolean(), totalMs: z.number(), journeys: z.array(z.string()),
+  phases: z.array(z.object({ phase: z.string(), ms: z.number() })), turns: z.number(), agentMs: z.number(), waitMs: z.number(), costUsd: z.number().optional(),
+});
+export type Session = z.infer<typeof Session>;
